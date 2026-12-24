@@ -1,6 +1,8 @@
 """Only allowlisted query components can reach DuckDB. No model-authored SQL."""
 
-import re, json, time, urllib.request
+import re, json, time, urllib.request, urllib.error
+from collections import deque
+from threading import Lock
 from pathlib import Path
 import duckdb, pandas as pd
 
@@ -334,6 +336,41 @@ def answer(p):
         db.close()
 
 
+# Module state is shared by the Streamlit sessions in this worker only.
+_calls = deque()
+_lock = Lock()
+
+
+def reserve_call():
+    with _lock:
+        now = time.monotonic()
+        while _calls and _calls[0] <= now - 3600:
+            _calls.popleft()
+        if len(_calls) >= 60 or sum(t > now - 60 for t in _calls) >= 8:
+            return False
+        _calls.append(now)
+        return True
+
+
+def safe_error(exc):
+    if isinstance(exc, Unknown):
+        return "That interpretation is outside the supported data. Try one pilot metric and one period."
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code == 429:
+            try:
+                if json.load(exc).get("error", {}).get("code") == "insufficient_quota":
+                    return "OpenAI reports insufficient API quota. The app owner should check project billing and credits."
+            except Exception:
+                pass
+        return {
+            401: "OpenAI rejected the API credential. Check the app secret.",
+            403: "OpenAI denied access. Check project and model permissions.",
+            404: "Model unavailable. Check project model access.",
+            429: "OpenAI rate or usage limit reached. Retry later or check project limits.",
+        }.get(exc.code, "OpenAI request failed. Local questions still work.")
+    return "No verified model response. Try again later or use a local question."
+
+
 def chat(st):
     st.title("Ask the data")
     st.write(
@@ -355,6 +392,10 @@ def chat(st):
         "Local SQL · "
         + ("optional model available" if key else "offline interpretation")
     )
+    if use:
+        st.info(
+            "Try “During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?” Local queries run first. Only unrecognised wording is sent to OpenAI. Review the proposed scope before running SQL."
+        )
     if "history" not in st.session_state:
         st.session_state.history = []
     q = st.chat_input("Ask about orders, refunds, repeat, AOV or margin", max_chars=220)
@@ -363,24 +404,50 @@ def chat(st):
         try:
             st.session_state.history.append((q, answer(parse(q))))
         except Unknown:
-            if use and time.time() - st.session_state.get("last_request", 0) > 10:
+            if use and re.search(r"sk-[A-Za-z0-9_-]{12,}|[\w.+-]+@[\w.-]+|\d{10}", q):
+                st.warning("Remove credentials or personal details from the question.")
+            elif use and time.time() - st.session_state.get("last_request", 0) <= 10:
+                st.warning("Please wait 10 seconds between model requests.")
+            elif use and not reserve_call():
+                st.warning(
+                    "Shared AI allowance reached. Try later or use local queries."
+                )
+            elif use:
                 st.session_state.last_request = time.time()
                 try:
-                    st.session_state.proposal = (q, translate(q, key))
-                except Exception:
-                    st.warning("No validated model response. Try a simpler question.")
+                    with st.spinner("Interpreting with OpenAI…"):
+                        st.session_state.proposal = (q, translate(q, key))
+                except Exception as exc:
+                    st.warning(safe_error(exc))
             else:
                 st.warning(
                     "I could not verify that request. Try one metric and one period, or use Explore orders."
                 )
+    if not use:
+        st.session_state.pop("proposal", None)
     if "proposal" in st.session_state:
         text, plan = st.session_state.proposal
-        st.write(text)
+        st.text(text)
+        st.caption(
+            "OpenAI · gpt-4.1-mini · proposed interpretation · week 0 means all weeks"
+        )
         st.json(plan)
         if st.button("Run this interpretation"):
             st.session_state.pop("proposal")
             try:
-                st.session_state.history.append((text, answer(plan)))
+                msg, table, sql, args = answer(plan)
+                st.session_state.history.append(
+                    (
+                        text,
+                        (
+                            "OpenAI interpretation · verified SQL result\n" + msg,
+                            table,
+                            sql,
+                            args,
+                        ),
+                    )
+                )
+                st.rerun()
             except Unknown:
                 st.warning("No matching data.")
     st.session_state.history = st.session_state.history[-6:]
