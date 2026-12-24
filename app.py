@@ -466,7 +466,9 @@ elif page == pages[5]:
     views.strategy(read)
 elif page == pages[6]:
     chat(st)
-    st.caption("Gemini verification · 30 benchmarks · 5 sets of 6")
+    st.caption(
+        "Gemini verification · 30 benchmarks · 5 sets of 6 · scope checks enabled"
+    )
 else:
     st.title("Evidence & SQL")
     views.quality(read)

@@ -214,3 +214,6 @@ for q in ("night GMV in Delhi", "noida orders", "week 12 revenue"):
         else:
             raise AssertionError
         assert not api.called
+for scope in ("over the eight weeks", "during all 8 weeks", "across eight pilot weeks"):
+    plan = parse("How many night orders did we deliver " + scope + "?")
+    assert plan == parse("night orders") and answer(plan)[1].iloc[0, 1] == 29343

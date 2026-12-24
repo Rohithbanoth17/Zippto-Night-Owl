@@ -89,8 +89,19 @@ def check_place(q):
         raise Unknown
 
 
+def normalize_window(q):
+    # The full pilot is eight weeks. Keep "week eight" distinct.
+    return re.sub(
+        r"\b(?:over|during|across|throughout|for) (?:all )?(?:the )?(?:eight|8) (?:pilot )?weeks\b",
+        "since launch",
+        q,
+        flags=re.I,
+    )
+
+
 def parse(q):
     check_place(q)
+    q = normalize_window(q)
     s = (
         q.lower()
         .strip()
@@ -156,7 +167,7 @@ def parse(q):
         raise Unknown
     # Reject unseen vocabulary instead of silently interpreting unknown places as national.
     vocab = set(
-        "what has have whats was were are is how many much did do does we have had there show me give tell list calculate get find the a an of during in across at on by for from since launch as to with which where city cities compare rank ranked highest lowest best worst largest smallest most least negative positive total overall all hours day daytime time night nights nighttime overnight midnight nightly late paid free delivery group treatment waiver control per orders order count delivered volume net gross gmv revenue average basket size value aov contribution margins margin cm money lose lost loss losses losing refunds refund refunded rate percent repeat buyers customers customer timely deliveries fixed store costs cost expense fees lift uplift effect change increase frequency conversion profit week weekly trend each weeks zippto please made generated number placed and vs versus between break down".split()
+        "what has have whats was were are is how many much did do does deliver we have had there show me give tell list calculate get find the a an of during in across at on by for from since launch as to with which where city cities compare rank ranked highest lowest best worst largest smallest most least negative positive total overall all hours day daytime time night nights nighttime overnight midnight nightly late paid free delivery group treatment waiver control per orders order count delivered volume net gross gmv revenue average basket size value aov contribution margins margin cm money lose lost loss losses losing refunds refund refunded rate percent repeat buyers customers customer timely deliveries fixed store costs cost expense fees lift uplift effect change increase frequency conversion profit week weekly trend each weeks zippto please made generated number placed and vs versus between break down".split()
     ) | {x.lower() for x in CITIES}
     if set(re.findall("[a-z]+", s)) - vocab - {"w", "s"}:
         raise Unknown
@@ -277,7 +288,7 @@ def translate(q, key):
                 "content": "Classify a single Zippto aggregate. Orders and completed deliveries are the same count. The pilot spans weeks 1 through 8. All pilot weeks means integer week 0. Daytime is Day. Refund share of GMV means refund_rate. Repeat customer percentage means repeat. On-time percentage means ontime. Use value for a single aggregate. Around the clock means All hours. Explicitly reject multiple metrics, non-pilot weeks, requests for personal records and undefined superlatives using metric unsupported. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
                 + choices,
             },
-            {"role": "user", "content": q},
+            {"role": "user", "content": normalize_window(q)},
         ],
         response_format={
             "type": "json_schema",
