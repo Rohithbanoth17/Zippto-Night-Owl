@@ -1,0 +1,164 @@
+{
+  "batch": 1,
+  "checked_utc": "2026-12-24T13:58:23.542100+00:00",
+  "requested_model": "gemini-3.5-flash-lite",
+  "checks": [
+    {
+      "prompt": "During the seventh week in Gurugram, what was the mean rupee value of a daytime basket?",
+      "expected": {
+        "metric": "aov",
+        "location": "Gurugram",
+        "period": "Day",
+        "arm": "All",
+        "week": 7,
+        "mode": "value"
+      },
+      "reference": 588.040963,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "aov",
+        "location": "Gurugram",
+        "period": "Day",
+        "arm": "All",
+        "week": 7,
+        "mode": "value"
+      },
+      "sql_result": 588.040963,
+      "seconds": 0.862
+    },
+    {
+      "prompt": "How many deliveries did Mumbai see around the clock in week eight?",
+      "expected": {
+        "metric": "orders",
+        "location": "Mumbai",
+        "period": "All",
+        "arm": "All",
+        "week": 8,
+        "mode": "value"
+      },
+      "reference": 6609.0,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "orders",
+        "location": "Mumbai",
+        "period": "All",
+        "arm": "All",
+        "week": 8,
+        "mode": "value"
+      },
+      "sql_result": 6609.0,
+      "seconds": 0.707
+    },
+    {
+      "prompt": "Give me Bengaluru's gross nighttime GMV for the first week.",
+      "expected": {
+        "metric": "gmv",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "All",
+        "week": 1,
+        "mode": "value"
+      },
+      "reference": 666794.64,
+      "passed": false,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "gmv",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "error": "Interpretation mismatch. Query skipped.",
+      "seconds": 2.143
+    },
+    {
+      "prompt": "How many rupees did we refund on Hyderabad night orders in week three?",
+      "expected": {
+        "metric": "refunds",
+        "location": "Hyderabad",
+        "period": "Night",
+        "arm": "All",
+        "week": 3,
+        "mode": "value"
+      },
+      "reference": 5570.35,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "refunds",
+        "location": "Hyderabad",
+        "period": "Night",
+        "arm": "All",
+        "week": 3,
+        "mode": "value"
+      },
+      "sql_result": 5570.35,
+      "seconds": 2.653
+    },
+    {
+      "prompt": "What was the daytime on-time percentage in Mumbai in week five?",
+      "expected": {
+        "metric": "ontime",
+        "location": "Mumbai",
+        "period": "Day",
+        "arm": "All",
+        "week": 5,
+        "mode": "value"
+      },
+      "reference": 66.538743,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "ontime",
+        "location": "Mumbai",
+        "period": "Day",
+        "arm": "All",
+        "week": 5,
+        "mode": "value"
+      },
+      "sql_result": 66.538743,
+      "seconds": 1.25
+    },
+    {
+      "prompt": "What was net GMV across day and night during week six?",
+      "expected": {
+        "metric": "net",
+        "location": "All",
+        "period": "All",
+        "arm": "All",
+        "week": 6,
+        "mode": "value"
+      },
+      "reference": 11914485.32,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "net",
+        "location": "All",
+        "period": "All",
+        "arm": "All",
+        "week": 6,
+        "mode": "value"
+      },
+      "sql_result": 11914485.32,
+      "seconds": 0.923
+    }
+  ],
+  "passed": false
+}

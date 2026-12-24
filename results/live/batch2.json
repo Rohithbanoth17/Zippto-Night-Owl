@@ -1,0 +1,165 @@
+{
+  "batch": 2,
+  "checked_utc": "2026-12-24T13:59:32.738362+00:00",
+  "requested_model": "gemini-3.5-flash-lite",
+  "checks": [
+    {
+      "prompt": "What was the average night basket for customers assigned free delivery?",
+      "expected": {
+        "metric": "aov",
+        "location": "All",
+        "period": "Night",
+        "arm": "free_delivery",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 475.535941,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "aov",
+        "location": "All",
+        "period": "Night",
+        "arm": "free_delivery",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 475.535941,
+      "seconds": 0.8
+    },
+    {
+      "prompt": "How many Hyderabad daytime orders came from the control arm?",
+      "expected": {
+        "metric": "orders",
+        "location": "Hyderabad",
+        "period": "Day",
+        "arm": "control",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 13018.0,
+      "passed": true,
+      "attempts": [
+        "HTTP 503",
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "orders",
+        "location": "Hyderabad",
+        "period": "Day",
+        "arm": "control",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 13018.0,
+      "seconds": 2.465
+    },
+    {
+      "prompt": "What share of nighttime GMV was refunded for control customers in Mumbai?",
+      "expected": {
+        "metric": "refund_rate",
+        "location": "Mumbai",
+        "period": "Night",
+        "arm": "control",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 2.85014,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "refund_rate",
+        "location": "Mumbai",
+        "period": "Night",
+        "arm": "control",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 2.85014,
+      "seconds": 0.712
+    },
+    {
+      "prompt": "Show Bengaluru daytime gross GMV for free delivery users during week 4.",
+      "expected": {
+        "metric": "gmv",
+        "location": "Bengaluru",
+        "period": "Day",
+        "arm": "free_delivery",
+        "week": 4,
+        "mode": "value"
+      },
+      "reference": 1835205.81,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "gmv",
+        "location": "Bengaluru",
+        "period": "Day",
+        "arm": "free_delivery",
+        "week": 4,
+        "mode": "value"
+      },
+      "sql_result": 1835205.81,
+      "seconds": 0.723
+    },
+    {
+      "prompt": "What percentage of nighttime orders arrived on time in the control group?",
+      "expected": {
+        "metric": "ontime",
+        "location": "All",
+        "period": "Night",
+        "arm": "control",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 80.256089,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "ontime",
+        "location": "All",
+        "period": "Night",
+        "arm": "control",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 80.256089,
+      "seconds": 3.437
+    },
+    {
+      "prompt": "Give the total rupees refunded across all hours in the free delivery group.",
+      "expected": {
+        "metric": "refunds",
+        "location": "All",
+        "period": "All",
+        "arm": "free_delivery",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 959513.67,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "refunds",
+        "location": "All",
+        "period": "All",
+        "arm": "free_delivery",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 959513.67,
+      "seconds": 0.707
+    }
+  ],
+  "passed": true
+}

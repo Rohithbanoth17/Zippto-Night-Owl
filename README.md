@@ -1,4 +1,4 @@
-# Zippto Night Owl · v2.0
+# Zippto Night Owl · v2.1 Competition Edition
 
 [Open the live Streamlit dashboard](https://rohithbanoth17-zippto-night-owl-app-uqubwz.streamlit.app/)
 
@@ -14,7 +14,7 @@ Across four Indian cities, 29,343 night deliveries generated ₹14.29 lakh befor
 
 **The decision in rupees.** Restoring the ₹25 fee could recover ₹2.63 lakh (41.7% of the observed eight-week loss). The remaining projected shortfall is ₹3.68 lakh. This assumes the control arm scales to everyone, with no change to staffing or service quality.
 
-**Two reasons to keep a holdout.** Each incremental order cost an estimated ₹129 of night contribution (bootstrap interval ₹87–₹203). Of night buyers, 85.72% ordered twice but only 25.40% ordered in at least four separate weeks. Follow customers through fee withdrawal before claiming lasting habit.
+**Two reasons to keep a holdout.** Each incremental order cost an estimated ₹129 of night contribution (bootstrap interval ₹87–₹203). Of night buyers, 85.72% ordered at least twice but only 25.40% ordered in at least four separate weeks. Follow customers through fee withdrawal before claiming lasting habit.
 
 **Next 28 nights.** At the current mix, damped Holt projects 14,039 orders against 21,154 needed for break-even. Projected contribution is −₹3.47 lakh. This forward forecast is separate from the 56-night policy comparison.
 
@@ -30,6 +30,20 @@ Across four Indian cities, 29,343 night deliveries generated ₹14.29 lakh befor
 The projection scales each city's contribution among all controls to 42,000 assignments, then deducts local shifts. See [sampling limits](results/policy.csv). Capacity changes and reactions to returning fees could change these estimates.
 
 **Growth has evidence of more orders.** Free delivery increased orders per assigned user by 14.855%. Yet night contribution per assigned user fell ₹12.48 before common costs. By week eight, the order gap was essentially zero. A fee experiment cannot establish the effect of launching the service itself.
+
+## Competition Edition · decision checks
+
+[Three-minute walkthrough](DECISIONS.md) · [Live benchmark evidence](results/live) · [Prior deployment snapshot](https://github.com/Rohithbanoth17/Zippto-Night-Owl/tree/v2.0-final)
+
+| Question | What changed in v2.1 |
+|---|---|
+| Could demand solve the loss? | Even 10% higher volume leaves a projected ₹2.78 lakh shortfall over 28 nights. [City scenarios](results/stress.csv) |
+| What if everyone pays next month? | Projected demand falls to 13,064 orders. The network needs 16,624 at paid margins. Bengaluru alone projects a surplus, about ₹23,625. |
+| How stable is the forecast? | Both available weekly checks fell inside the illustrative 80% range. Two checks cannot establish future coverage. [Calibration](results/calibration.csv) |
+| Do adopters buy more during the day? | All four comparisons show a small negative difference in changes. The most detailed comparison retains 99.5% of adopters. [Sensitivity](results/sensitivity.csv) |
+| When should we expand? | Require paid shifts to cover their costs and pre-agree profit and service thresholds. See the one-page memo for proposed rules. |
+
+[competition.py](competition.py) reconstructs raw orders, runs the scenario and matching checks, and generates the additional Gemini benchmarks. The full verification sequence below compares saved model responses with raw-data references without using API quota.
 
 ## Explore in Streamlit
 
@@ -60,8 +74,13 @@ python -m pip install -r analysis.txt
 python fetch.py
 python build.py
 python research.py
+python competition.py
 python verify.py
 python test_v2.py
+python test_assistant.py
+python test_live_check.py
+python audit_live.py results/live/batch0.json
+python test_release.py
 python smoke.py
 # Only needed to rebuild PDFs when Chromium is absent
 python -m playwright install chromium
@@ -88,7 +107,7 @@ On Streamlit Community Cloud, create a public app from this GitHub repository, b
 
 ## Optional Gemini assistant
 
-[Six live checks with Gemini and SQL results](results/gemini-live.json) · [Independent raw-data audit](audit_live.py)
+[30 live questions and targeted retests](results/live/README.md) · [Independent raw-data audit](audit_live.py)
 
 Local SQL works without credentials. For unfamiliar wording, create a key on the [Gemini free tier](https://aistudio.google.com/apikey). In Streamlit Community Cloud, open the deployed app’s Settings → Secrets and add this above any section headers, replacing the placeholder.
 

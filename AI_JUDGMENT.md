@@ -52,3 +52,7 @@ The [six-question live report](results/gemini-live.json) records the model's pro
 The app counts every attempt against the same worker budget. It waits one second and retries once for timeouts, malformed JSON, invalid plan structure or HTTP 500, 502, 503 and 504. It stops for quota or authentication errors and explicit unsupported requests. A valid but incorrect plan fails the benchmark without a retry. Retry paths were tested with simulated failures.
 
 A separate chat check asked “During the seventh week in Gurugram, what was the mean rupee value of a daytime basket?” After approval, the dashboard showed ₹588.04 for Day, both arms, week 7. The raw audit found ₹1,875,262.63 across 3,189 deliveries, or ₹588.040963. This manual chat check is separate from the six-question JSON export.
+
+## Competition Edition · expanded evaluation
+
+The broader [30-prompt evaluation](results/live/README.md) exposed errors missed by the original six questions. The model sometimes defaulted to all weeks or all cities for specific requests. We added independent scope checks, time hints and a full-pilot wording rule. The four failed cases passed a targeted retest, including a local rejection for Delhi. The initial 26/30 result remains the broader measurement. In ordinary chat there is no answer key, so plan review remains essential.

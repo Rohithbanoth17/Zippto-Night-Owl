@@ -1,0 +1,164 @@
+{
+  "batch": 0,
+  "checked_utc": "2026-12-24T14:03:05.742862+00:00",
+  "requested_model": "gemini-3.5-flash-lite",
+  "checks": [
+    {
+      "prompt": "During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?",
+      "expected": {
+        "metric": "aov",
+        "location": "Mumbai",
+        "period": "Night",
+        "arm": "All",
+        "week": 4,
+        "mode": "value"
+      },
+      "reference": 472.738436,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "aov",
+        "location": "Mumbai",
+        "period": "Night",
+        "arm": "All",
+        "week": 4,
+        "mode": "value"
+      },
+      "sql_result": 472.738436,
+      "seconds": 1.956
+    },
+    {
+      "prompt": "Across the entire pilot in Hyderabad, what percentage of daytime GMV went back as refunds?",
+      "expected": {
+        "metric": "refund_rate",
+        "location": "Hyderabad",
+        "period": "Day",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 1.760143,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "refund_rate",
+        "location": "Hyderabad",
+        "period": "Day",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 1.760143,
+      "seconds": 0.764
+    },
+    {
+      "prompt": "How many night orders came from the control group in Bengaluru during week two?",
+      "expected": {
+        "metric": "orders",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "control",
+        "week": 2,
+        "mode": "value"
+      },
+      "reference": 579,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "orders",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "control",
+        "week": 2,
+        "mode": "value"
+      },
+      "sql_result": 579.0,
+      "seconds": 1.554
+    },
+    {
+      "prompt": "What percentage of Gurugram daytime deliveries were on time for the free delivery group over the whole pilot?",
+      "expected": {
+        "metric": "ontime",
+        "location": "Gurugram",
+        "period": "Day",
+        "arm": "free_delivery",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 66.049911,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "ontime",
+        "location": "Gurugram",
+        "period": "Day",
+        "arm": "free_delivery",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 66.049911,
+      "seconds": 0.653
+    },
+    {
+      "prompt": "Across all cities, what percentage of nighttime customers ordered at night at least twice during the pilot?",
+      "expected": {
+        "metric": "repeat",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 85.715879,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "repeat",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 85.715879,
+      "seconds": 3.762
+    },
+    {
+      "prompt": "Across all pilot weeks and cities, what was contribution margin per night order?",
+      "expected": {
+        "metric": "unit",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": -21.521775,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "unit",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": -21.521775,
+      "seconds": 0.71
+    }
+  ],
+  "passed": true
+}

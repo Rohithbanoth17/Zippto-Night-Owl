@@ -1,0 +1,88 @@
+{
+  "batch": 5,
+  "checked_utc": "2026-12-24T14:04:07.627062+00:00",
+  "requested_model": "gemini-3.5-flash-lite",
+  "checks": [
+    {
+      "prompt": "Give me Bengaluru's gross nighttime GMV for the first week.",
+      "expected": {
+        "metric": "gmv",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "All",
+        "week": 1,
+        "mode": "value"
+      },
+      "reference": 666794.64,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "gmv",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "All",
+        "week": 1,
+        "mode": "value"
+      },
+      "sql_result": 666794.64,
+      "seconds": 2.405
+    },
+    {
+      "prompt": "How many night orders did we deliver over the eight weeks?",
+      "expected": {
+        "metric": "orders",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 29343.0,
+      "passed": false,
+      "attempts": [
+        "Unknown"
+      ],
+      "error": "That interpretation is outside the supported data. Try one pilot metric and one period.",
+      "seconds": 1.612
+    },
+    {
+      "prompt": "How many daytime deliveries did we complete in week one?",
+      "expected": {
+        "metric": "orders",
+        "location": "All",
+        "period": "Day",
+        "arm": "All",
+        "week": 1,
+        "mode": "value"
+      },
+      "reference": 18008.0,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "orders",
+        "location": "All",
+        "period": "Day",
+        "arm": "All",
+        "week": 1,
+        "mode": "value"
+      },
+      "sql_result": 18008.0,
+      "seconds": 2.953
+    },
+    {
+      "prompt": "What was night GMV in Delhi?",
+      "expected": null,
+      "reference": null,
+      "passed": true,
+      "attempts": [],
+      "rejected": true,
+      "source": "Local scope check",
+      "seconds": 0.0
+    }
+  ],
+  "passed": false
+}

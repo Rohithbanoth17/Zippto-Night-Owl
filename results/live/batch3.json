@@ -1,0 +1,148 @@
+{
+  "batch": 3,
+  "checked_utc": "2026-12-24T14:00:39.974063+00:00",
+  "requested_model": "gemini-3.5-flash-lite",
+  "checks": [
+    {
+      "prompt": "How many night orders did we deliver over the eight weeks?",
+      "expected": {
+        "metric": "orders",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 29343.0,
+      "passed": false,
+      "attempts": [
+        "Unknown"
+      ],
+      "error": "That interpretation is outside the supported data. Try one pilot metric and one period.",
+      "seconds": 3.01
+    },
+    {
+      "prompt": "How much GMV remained after refunds on daytime orders?",
+      "expected": {
+        "metric": "net",
+        "location": "All",
+        "period": "Day",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 81559868.43,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "net",
+        "location": "All",
+        "period": "Day",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 81559868.43,
+      "seconds": 4.025
+    },
+    {
+      "prompt": "What percent of Bengaluru night buyers made at least two night purchases?",
+      "expected": {
+        "metric": "repeat",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 85.950146,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "repeat",
+        "location": "Bengaluru",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 85.950146,
+      "seconds": 0.678
+    },
+    {
+      "prompt": "Across all hours what was our average order value?",
+      "expected": {
+        "metric": "aov",
+        "location": "All",
+        "period": "All",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 558.372411,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "aov",
+        "location": "All",
+        "period": "All",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 558.372411,
+      "seconds": 0.785
+    },
+    {
+      "prompt": "For night orders, what share of gross merchandise value was refunded?",
+      "expected": {
+        "metric": "refund_rate",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "reference": 2.718752,
+      "passed": true,
+      "attempts": [
+        "validated"
+      ],
+      "model_interpretation": {
+        "metric": "refund_rate",
+        "location": "All",
+        "period": "Night",
+        "arm": "All",
+        "week": 0,
+        "mode": "value"
+      },
+      "sql_result": 2.718752,
+      "seconds": 4.299
+    },
+    {
+      "prompt": "How many daytime deliveries did we complete in week one?",
+      "expected": {
+        "metric": "orders",
+        "location": "All",
+        "period": "Day",
+        "arm": "All",
+        "week": 1,
+        "mode": "value"
+      },
+      "reference": 18008.0,
+      "passed": false,
+      "attempts": [
+        "Unknown"
+      ],
+      "error": "That interpretation is outside the supported data. Try one pilot metric and one period.",
+      "seconds": 0.723
+    }
+  ],
+  "passed": false
+}
