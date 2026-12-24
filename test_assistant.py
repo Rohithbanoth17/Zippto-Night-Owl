@@ -43,3 +43,34 @@ with patch.object(analyst, "_calls", analyst.deque()), patch(
     clock.return_value = 3601
     assert analyst.reserve_call()
 print("Model proposal, local bypass, SQL, error redaction and shared limits passed")
+
+# Exercise actual TOML scoping with dummy values only.
+import tomllib
+
+for doc in (
+    'OPENAI_API_KEY="dummy"',
+    'openai_api_key=" dummy "',
+    '[openai]\napi_key="dummy"',
+    '[secrets]\nOPENAI_API_KEY="dummy"',
+    '[OpenAI]\nOPENAI_API_KEY="dummy"',
+):
+    assert analyst.openai_setting(tomllib.loads(doc)) == (
+        "dummy",
+        "optional model available",
+    )
+for doc in (
+    "",
+    '[other]\napi_key="dummy"',
+    'OPENAI_API_KEY=""',
+    "OPENAI_API_KEY=42",
+    'OPENAI_API_KEY="dummy bad"',
+):
+    value, status = analyst.openai_setting(tomllib.loads(doc))
+    assert value is None and "dummy" not in status
+for section, name in [("openai", "api_key"), ("secrets", "OPENAI_API_KEY")]:
+    nested = AppTest.from_file("app.py", default_timeout=20)
+    nested.secrets[section] = {name: "dummy"}
+    nested.run()
+    nested.sidebar.radio[0].set_value("Ask the data").run()
+    assert not nested.exception and len(nested.toggle) == 1
+print("Secret layout tests passed")

@@ -2,6 +2,7 @@
 
 import re, json, time, urllib.request, urllib.error
 from collections import deque
+from collections.abc import Mapping
 from threading import Lock
 from pathlib import Path
 import duckdb, pandas as pd
@@ -371,6 +372,39 @@ def safe_error(exc):
     return "No verified model response. Try again later or use a local question."
 
 
+def openai_setting(settings):
+    """Only use explicit OpenAI settings. Never disclose values or enumerate secret names."""
+    try:
+        if not len(settings):
+            return None, "no app settings loaded"
+        candidates = [
+            settings.get(name) for name in ("OPENAI_API_KEY", "openai_api_key")
+        ]
+        for section in ("openai", "OpenAI", "OPENAI", "secrets"):
+            group = settings.get(section)
+            if isinstance(group, Mapping):
+                names = ["OPENAI_API_KEY", "openai_api_key"]
+                if section != "secrets":
+                    names.extend(["api_key", "API_KEY"])
+                candidates.extend(group.get(name) for name in names)
+    except FileNotFoundError:
+        return None, "no secrets file loaded"
+    except Exception:
+        return None, "settings could not be read"
+    for value in candidates:
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            return None, "OpenAI setting must be a quoted string"
+        value = value.strip()
+        if not value:
+            return None, "OpenAI setting is empty"
+        if not value.isascii() or not value.isprintable() or " " in value:
+            return None, "OpenAI setting has invalid characters"
+        return value, "optional model available"
+    return None, "OpenAI setting missing or misplaced"
+
+
 def chat(st):
     st.title("Ask the data")
     st.write(
@@ -379,18 +413,13 @@ def chat(st):
     st.caption(
         "One metric per question. Default scope is nights, both arms and all eight launch weeks. Say “all hours” to include day. Lift compares free with control across the full pilot."
     )
-    key = None
-    try:
-        key = st.secrets.get("OPENAI_API_KEY")
-    except FileNotFoundError:
-        pass
+    key, status = openai_setting(st.secrets)
     use = key and st.toggle(
         "Use OpenAI for unrecognised wording",
         help="Sends your question only. Do not include personal information.",
     )
     st.caption(
-        "Local SQL · "
-        + ("optional model available" if key else "offline interpretation")
+        "Local SQL · " + (status if key else f"offline interpretation · {status}")
     )
     if use:
         st.info(
