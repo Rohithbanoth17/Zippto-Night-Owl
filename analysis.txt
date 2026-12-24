@@ -1,0 +1,5 @@
+-r requirements.txt
+numpy==2.5.5
+scipy==1.17.0
+duckdb==2.0.1
+playwright==1.62.0

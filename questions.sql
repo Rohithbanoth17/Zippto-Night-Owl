@@ -1,0 +1,12 @@
+select count(*) delivered from orders;
+select city,round(sum(gmv-refunded),2) net_gmv from post group by city order by 2 desc;
+select round(100*avg((hr<4)::int),4) night_pct from post;
+select band,round(avg(gmv),4) aov from post group by band order by band desc;
+select band,round(100*avg(timely::int),4) on_time_pct from post group by band order by band desc;
+select band,round(sum(coalesce(variable_cm,0)-cost)/count(order_id),4) cm_per_order from ledger group by band order by band desc;
+select city,round(sum(coalesce(variable_cm,0)-cost)/count(order_id),4) cm_per_order from ledger where band='Night' group by city order by 2 limit 1;
+select round(100*avg((n>=2)::int),4) repeat_pct from users where n>0;
+select band,round(100*sum(refunded)/sum(gmv),4) refund_pct from post group by band order by band desc;
+select count(*)-count(distinct order_id) duplicate_rows from raw;
+select count(*) utc_rows from raw where ends_with(created_at,'Z');
+with m as (select avg(n) filter(arm='free_delivery') free_rate,avg(n) filter(arm='control') control_rate from users) select round(free_rate,6) free_rate, round(control_rate,6) control_rate, round(100*(free_rate/control_rate-1),4) lift_pct from m;
