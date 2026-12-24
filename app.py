@@ -45,8 +45,8 @@ def table(f):
     st.dataframe(f, hide_index=True, width="stretch")
 
 
-def money(v):
-    return f"₹{v:,.2f}"
+from analyst import money, chat
+import views
 
 
 def line(df, x, y):
@@ -80,7 +80,7 @@ def bars(df, x, y):
 
 with st.sidebar:
     st.html('<div class="brand">◐　ZIPPTO　 /　 NIGHT OWL</div>')
-    st.caption("FINANCE & GROWTH　 /　 PILOT 01")
+    st.caption("FINANCE & GROWTH　 /　 VERSION 2.0")
     pages = [
         "Overview",
         "Explore orders",
@@ -111,10 +111,10 @@ if page == pages[0]:
     )
     metrics(
         [
-            ("Night contribution", "−₹6.32 lakh"),
-            ("Night orders", "29,343"),
-            ("Night CM / order", "−₹21.52"),
-            ("Day CM / order", "+₹97.17"),
+            ("Night contribution", money(base.cm)),
+            ("Night orders", f"{base.orders:,.0f}"),
+            ("Night CM / order", money(base.unit)),
+            ("Day CM / order", money(select(band="Day").iloc[0].unit)),
         ]
     )
     a, b = st.columns(2)
@@ -147,6 +147,10 @@ if page == pages[0]:
         "Decision gate  ·  Expand only after paid nights cover store costs and a holdout confirms that total customer contribution holds up."
     )
     st.subheader("What if every customer paid ₹25?")
+    paid = read("policy")["Paid CM"].sum()
+    st.success(
+        f"Potential recovery {money(paid-base.cm)} · {(paid-base.cm)/abs(base.cm):.1%} less loss over eight weeks. The remaining projected loss is {money(-paid)}. Use Forecast & simulator to test consolidation."
+    )
     st.caption(
         "Eight-week contribution in rupees. Control users scaled to 42,000 assignments with the same stores open. Bounds reflect sampling error only."
     )
@@ -158,6 +162,9 @@ if page == pages[0]:
         "Retest pricing",
     ]
     table(policy.round(0))
+    st.caption(
+        "Low and High are 95% sampling limits for the eight-week paid scenario. Fee response could change after withdrawal."
+    )
 elif page == pages[1]:
     st.title("Explore orders")
     cols = st.columns(5)
@@ -197,8 +204,19 @@ elif page == pages[1]:
     st.caption(
         f"Net GMV {money(t.net)}　 ·　 Contribution {money(t.cm)}　 ·　 Store cost {money(t.fixed)}. Repeat counts buyers with ≥2 orders inside these filters. Group costs follow observed order shares."
     )
+    labels = dict(
+        orders="Orders",
+        unit="Contribution / order (₹)",
+        gmv="GMV (₹)",
+        aov="AOV (₹)",
+        repeat_pct="Repeat (%)",
+        ontime="On time (%)",
+        cm="Contribution (₹)",
+    )
     metric = st.selectbox(
-        "Compare", ["orders", "unit", "gmv", "aov", "repeat_pct", "ontime", "cm"]
+        "Compare",
+        ["orders", "unit", "gmv", "aov", "repeat_pct", "ontime", "cm"],
+        format_func=labels.get,
     )
     comp = d[(d.period == band) & (d.variant == arm)]
     a, b = st.columns(2)
@@ -207,9 +225,9 @@ elif page == pages[1]:
         line(
             comp[(comp["loc"] == key) & (comp.w > 0)]
             .sort_values("w")
-            .rename(columns={"w": "Week"}),
+            .rename(columns={"w": "Week", metric: labels[metric]}),
             "Week",
-            metric,
+            labels[metric],
         )
     with b:
         st.subheader("Selected period")
@@ -218,9 +236,15 @@ elif page == pages[1]:
             if loc == store == "All"
             else ids.store_id if store == "All" else [store]
         )
-        bars(comp[(comp.w == week) & comp["loc"].isin(targets)], "loc", metric)
+        bars(
+            comp[(comp.w == week) & comp["loc"].isin(targets)].rename(
+                columns={metric: labels[metric]}
+            ),
+            "loc",
+            labels[metric],
+        )
     st.caption(
-        "Unit = contribution per order · cm = total contribution · ontime and repeat_pct are percentages."
+        "The trend keeps all weeks visible. KPIs and location comparison use the selected period."
     )
     st.download_button("Export selection", z.to_csv(index=False), "selection.csv")
 elif page == pages[2]:
@@ -229,6 +253,7 @@ elif page == pages[2]:
         "One store cleared break-even.",
         "SBEN01 earned ₹637 in 56 nights. Review the cost and service impact of consolidating nearby stores.",
     )
+    views.operations(read)
     n = read("nights")
     city = st.selectbox("Market", cities)
     n = n[n.city == city]
@@ -263,6 +288,7 @@ elif page == pages[3]:
             ("Night CM / user change", "−₹12.48"),
         ]
     )
+    views.experiment(read)
     e = read("experiment")
     line(
         pd.DataFrame(
@@ -307,7 +333,18 @@ elif page == pages[4]:
         "7,687 of 8,968 night buyers ordered at least twice. In the first cohort, 1,015 of 3,191 returned in week eight.",
     )
     st.caption("First night week × calendar week · % of each cohort active")
+    views.retention(read)
+    cohort_arm = st.radio(
+        "Cohort assignment", ["All", "control", "free_delivery"], horizontal=True
+    )
     ch = read("cohorts")
+    if cohort_arm != "All":
+        ch = (
+            read("cohort_arm")
+            .query("arm==@cohort_arm")
+            .rename(columns={"first_week": "cohort"})
+            .copy()
+        )
     ch["Retention"] = 100 * ch.buyers / ch.groupby("cohort").buyers.transform("max")
     cells = alt.Chart(ch).encode(
         x=alt.X("wk:O", title="Week since launch", axis=alt.Axis(labelAngle=0)),
@@ -333,7 +370,7 @@ elif page == pages[4]:
         width="stretch",
     )
     st.subheader("Share returning in each calendar week")
-    t = read("cohorts").pivot(index="cohort", columns="wk", values="buyers")
+    t = ch.pivot(index="cohort", columns="wk", values="buyers")
     st.download_button(
         "Download return rates (%)",
         (100 * t.div(t.max(axis=1), axis=0)).to_csv(),
@@ -349,13 +386,18 @@ elif page == pages[5]:
     hero(
         "05　 /　 PLANNING",
         "Expected demand falls short of break-even.",
-        "23 Nov – 20 Dec 2026 · Repeat the most recent week four times. Current pricing mix and cost structure held constant.",
+        "23 Nov – 20 Dec 2026 · Damped Holt forecast. Current pricing mix and cost structure held constant.",
     )
+    forecast = read("forecast").orders.to_numpy().reshape(4, 7).sum(axis=1)
+    expected = round(forecast.sum())
     metrics(
         [
-            ("Projected orders", "14,152"),
+            ("Projected orders", f"{expected:,}"),
             ("Break-even orders", "21,154"),
-            ("Projected CM", "−₹3.41 lakh"),
+            (
+                "Projected CM",
+                money(expected * (base.cm + base.fixed) / base.orders - base.fixed / 2),
+            ),
         ]
     )
     history = (
@@ -364,7 +406,7 @@ elif page == pages[5]:
     series = pd.DataFrame(
         {
             "Week": range(1, 13),
-            "Orders": list(history) + [3538] * 4,
+            "Orders": list(history) + list(forecast.round()),
             "Period": ["Observed"] * 8 + ["Forecast"] * 4,
         }
     )
@@ -385,13 +427,14 @@ elif page == pages[5]:
         .properties(height=210),
         width="stretch",
     )
+    views.uncertainty(read)
     st.subheader("Stress-test the next 28 nights")
     a, b = st.columns(2)
     vol = a.slider("Change in orders (%)", -50, 100, 0)
     fee = b.slider("Additional fee collected per order (₹)", 0, 25, 0)
     saving = a.slider("Store cost reduction (%)", 0, 60, 0)
     basket = b.slider("Change in basket value (₹)", -100, 200, 0)
-    qty = round(14152 * (1 + vol / 100))
+    qty = round(expected * (1 + vol / 100))
     v = (base.cm + base.fixed) / base.orders + fee + 0.22 * basket
     cost = base.fixed / 2 * (1 - saving / 100)
     metrics(
@@ -410,107 +453,12 @@ elif page == pages[5]:
         )
         table(read("validation"))
         table(read("forecast"))
+    views.strategy(read)
 elif page == pages[6]:
-    st.title("Ask the data")
-    st.info(
-        "Try “Rank cities by night margin per order”, “What was Mumbai night AOV in week 4?” or “What was the order lift?”"
-    )
-    st.caption(
-        "Local keyword search over verified aggregates. Ask for one metric, city, day or night, week and assignment. Defaults to all cities, nights and both groups across eight weeks."
-    )
-    if "history" not in st.session_state:
-        st.session_state.history = []
-    q = st.chat_input("Try “What was Mumbai night AOV in week 4?”")
-    if q:
-        s = q.lower()
-        keys = {
-            "repeat": "repeat_pct",
-            "on time|on-time": "ontime",
-            "refund": "refunds",
-            "net gmv": "net",
-            "gmv": "gmv",
-            "aov|basket": "aov",
-            "total contribution|total margin": "cm",
-            "margin|contribution": "unit",
-            "orders": "orders",
-        }
-        field = next((v for k, v in keys.items() if re.search(k, s)), None)
-        if "loss" in s or "losing" in s:
-            field = "unit" if "per order" in s else "cm"
-        w = re.search(r"week\s*(\d+)", s)
-        city = next((i for i in cities if i.lower() in s), "All")
-        period = "Day" if re.search(r"\bday\b", s) else "Night"
-        arm = "control" if "control" in s else "free_delivery" if "free" in s else "All"
-        wk = int(w[1]) if w else 0
-        row = select(city, period, arm, wk)
-        answer = "Try orders, GMV, AOV, repeat, on-time, refund amount or margin per order. For comparisons use Explore orders."
-        ambiguous = (
-            sum(i.lower() in s for i in cities) > 1
-            or ("day" in s and "night" in s)
-            or ("control" in s and "free" in s)
-        )
-        ranking = any(
-            word in s
-            for word in [
-                "rank",
-                "compare cities",
-                "most",
-                "lowest",
-                "highest",
-                "worst",
-                "best",
-            ]
-        )
-        if ranking and field and not ambiguous and city == "All" and "store" not in s:
-            group = d[
-                (d.period == period)
-                & (d.variant == arm)
-                & (d.w == wk)
-                & d["loc"].isin(cities)
-            ].copy()
-            if not group.empty:
-                if "loss" in s or "losing" in s:
-                    field = "unit" if "per order" in s else "cm"
-                ascending = any(k in s for k in ["lowest", "worst", "loss", "losing"])
-                group = group.sort_values(field, ascending=ascending)
-                answer = (
-                    f'City ranking · {field} · {period} · {arm} · week {wk or "all"} · dashboard.csv\n'
-                    + "\n".join(
-                        f'{i+1}. {r["loc"]}  {r[field]:,.2f}'
-                        for i, (_, r) in enumerate(group.iterrows())
-                    )
-                )
-        elif "lift" in s and not wk and city == "All" and period == "Night":
-            answer = "Free delivery lifted night orders per assigned user by 14.855% (0.746706 vs 0.650129). Source: answers.csv Q12."
-        elif (
-            field
-            and not row.empty
-            and not ambiguous
-            and not re.search(
-                r"compare|versus|highest|lowest|why|lift|rate of refund|refund rate|most|least|forecast|before|after|vs |week 0|delhi|chennai|pune|all hours",
-                s,
-            )
-        ):
-            val = row.iloc[0][field]
-            value = (
-                f"{val:,.0f}"
-                if field == "orders"
-                else f"{val:.2f}%" if field in ["repeat_pct", "ontime"] else money(val)
-            )
-            label = {
-                "unit": "Contribution per order",
-                "cm": "Total contribution",
-                "net": "Net GMV",
-                "repeat_pct": "Repeat buyers",
-                "refunds": "Refund value",
-            }.get(field, field.upper())
-            answer = f'{label} = {value} · {city} · {period} · {arm} · week {wk or "all"} · dashboard.csv'
-        st.session_state.history.append((q, answer))
-    for q, a in st.session_state.history[-6:]:
-        st.chat_message("user").text(q)
-        st.chat_message("assistant").text(a)
+    chat(st)
 else:
     st.title("Evidence & SQL")
+    views.quality(read)
     with st.expander("Cleaning audit · 340,249 → 316,981"):
         st.write(
             "We kept one record per full order ID, removing 3,702 repeated rows. We excluded 900 test records, moved 10,005 refunds onto the original orders and excluded 8,661 remaining cancellations."
@@ -525,9 +473,12 @@ else:
     st.write(
         "Full pilot results · DuckDB queries run after clean.sql. Q12 values follow free, control, lift %."
     )
+    table(read("answers")[["Q", "Measure", "Answer"]])
     for i, r in read("answers").iterrows():
         with st.expander(str(r.Q) + "   /   " + r.Measure):
-            st.write(r.Answer)
+            st.write(r.Question)
+            st.success(r.Answer)
+            st.caption(r.Definition)
             st.code(r.SQL, language="sql")
     st.download_button(
         "Answer table", Path("results/answers.csv").read_bytes(), "answers.csv"

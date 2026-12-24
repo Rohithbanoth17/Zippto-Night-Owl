@@ -1,0 +1,44 @@
+# AI judgment and reproducible checks
+
+AI helped draft SQL, flag anomalous rows, design statistical checks, implement Streamlit, develop the question interpreter and test the release. The numerical source of truth is the published aggregate data and its underlying queries. These are automated cross-checks, not an external audit.
+
+## Two mistakes in the analysis
+
+**The first refund join returned zero matches.** An order looked like O0306630 while its reversal was O0306630-R. A literal join failed.
+
+```sql
+-- Failed initial approach
+select count(*) from d p join d r on p.order_id=r.order_id
+where p.status='DELIVERED' and r.status='REFUNDED';
+
+-- Check after stripping the suffix, using one record per complete ID
+select count(*) from d p join d r on p.order_id=regexp_replace(r.order_id,'-R$','')
+where p.status='DELIVERED' and not p.is_test and r.status='REFUNDED';
+```
+
+The corrected check links 10,005 reversals. Their amounts reduce post-launch night net GMV by ₹3,78,998.28. The revenue formula follows the cost sheet. The report also tests reversing the merchandise margin on refunded value.
+
+**Exact-row deduplication failed.** Some IDs had different source clocks or city labels. SELECT DISTINCT retained 319,394 production delivery rows. Deduplicating by full ID gave 316,981. Normalised duplicates agree after removing the source and city labels. A separate pandas implementation retained the first occurrence and reproduced the totals. Removing the suffix before deduplication would instead risk dropping the refund.
+
+## A mistake surfaced by adversarial review
+
+The original keyword search interpreted “daytime” as night, returned the order lift for AOV, ranked negative margins in the wrong direction and could not calculate refund rates. The new path interprets a supported question, checks fields and filters against enumerations, then runs fixed parameterised SQL in an in-memory DuckDB session with external access disabled. No model-generated SQL is executed.
+
+| Prompt | Verified result |
+|---|---|
+| How many daytime orders were there? | 144,383 |
+| Which city has the most negative contribution margin per night order? | Hyderabad, −₹52.14 |
+| What was the night refund rate? | 2.719% |
+| What was the AOV lift? | +0.209%, p = 0.708 |
+
+See [111 question checks](results/chat_checks.csv) and [the assertions](test_v2.py). These are designed regression cases, including repeated templates across filters and 28 unsupported questions. They are not a representative accuracy estimate. Ambiguous language can still be misunderstood. Check the scope and SQL shown before relying on a response.
+
+## Optional language model
+
+By default no external service receives questions. A deployment owner can configure OPENAI_API_KEY in Streamlit secrets to enable opt-in interpretation of unsupported wording. Keep keys out of Git and use a project with a spending cap. The opt-in path sends the question, schema and classification instructions to OpenAI's gpt-4.1-mini. No order rows, conversation history or dashboard results are included. Do not enter personal data. The model can propose only an approved intent. The user must confirm it before querying. Model requests are separated by 10 seconds per session with a 220-character input limit, output cap and timeout. For large public traffic add a global rate limiter before enabling this option.
+
+The model adapter was tested with simulated responses, including invalid metrics, extra fields and attempted SQL injection. No live API key was used. The public dashboard's tested path is the local interpreter. It handles a limited vocabulary and each question stands alone.
+
+## Judgment in model selection
+
+The earlier seasonal benchmark was the best of three weekday averages. We tested four additional models using the same time-ordered folds. Damped Holt won both horizons. Selection and evaluation share a short history, so the reported error cannot guarantee future accuracy. A language model did not estimate demand.

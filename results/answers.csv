@@ -1,13 +1,13 @@
-Q,Measure,Answer,SQL
-1,Delivered · 16 weeks,316981,select count(*) delivered from orders
-2,Net GMV by rank,Bengaluru 32123771.74 · Mumbai 29164027.49 · Gurugram 17017372.66 · Hyderabad 16815852.52,"select city,round(sum(gmv-refunded),2) net_gmv from post group by city order by 2 desc"
-3,Night share %,16.8904,"select round(100*avg((hr<4)::int),4) night_pct from post"
-4,Gross AOV,Night 475.076 · Day 575.3008,"select band,round(avg(gmv),4) aov from post group by band order by band desc"
-5,On time %,Night 80.3122 · Day 66.584,"select band,round(100*avg(timely::int),4) on_time_pct from post group by band order by band desc"
-6,Contribution / order,Night -21.5218 · Day 97.1743,"select band,round(sum(coalesce(variable_cm,0)-cost)/count(order_id),4) cm_per_order from ledger group by band order by band desc"
-7,Lowest night CM / order,Hyderabad -52.1431,"select city,round(sum(coalesce(variable_cm,0)-cost)/count(order_id),4) cm_per_order from ledger where band='Night' group by city order by 2 limit 1"
-8,Night repeat %,85.7159,"select round(100*avg((n>=2)::int),4) repeat_pct from users where n>0"
-9,Refund %,Night 2.7188 · Day 1.8104,"select band,round(100*sum(refunded)/sum(gmv),4) refund_pct from post group by band order by band desc"
-10,Duplicate rows,3702,select count(*)-count(distinct order_id) duplicate_rows from raw
-11,Raw UTC rows,102224,"select count(*) utc_rows from raw where ends_with(created_at,'Z')"
-12,Night orders / assigned user and lift,0.746706 0.650129 14.855,"with m as (select avg(n) filter(arm='free_delivery') free_rate,avg(n) filter(arm='control') control_rate from users) select round(free_rate,6) free_rate, round(control_rate,6) control_rate, round(100*(free_rate/control_rate-1),4) lift_pct from m"
+Q,Measure,Answer,SQL,Question,Definition
+1,Delivered · 16 weeks,316981,select count(*) delivered from orders,How many delivered orders are there after cleaning (all 16 weeks)?,All 16 weeks. Count each delivered ID once.
+2,Net GMV by rank,Bengaluru 32123771.74 · Mumbai 29164027.49 · Gurugram 17017372.66 · Hyderabad 16815852.52,"select city,round(sum(gmv-refunded),2) net_gmv from post group by city order by 2 desc",What is the net GMV (GMV minus refunds) by city since launch? Rank the cities.,Rank by gross GMV less linked refunds.
+3,Night share %,16.8904,"select round(100*avg((hr<4)::int),4) night_pct from post",What share of orders since launch are night orders (%)?,Denominator is all post-launch deliveries.
+4,Gross AOV,Night 475.076 · Day 575.3008,"select band,round(avg(gmv),4) aov from post group by band order by band desc",What is the average order value (GMV) of night orders and of day orders since launch?,Use gross basket value before discounts.
+5,On time %,Night 80.3122 · Day 66.584,"select band,round(100*avg(timely::int),4) on_time_pct from post group by band order by band desc",What is the on-time % (delivered within the promised minutes) for night and for day orders since launch?,Delivered minutes at or below promise.
+6,Contribution / order,Night -21.5218 · Day 97.1743,"select band,round(sum(coalesce(variable_cm,0)-cost)/count(order_id),4) cm_per_order from ledger group by band order by band desc","What is the contribution margin per order for night and for day orders since launch (net revenue after discounts, minus rider cost, packaging and night store cost, including store-nights with no orders)?",Divide total contribution including idle shifts by deliveries.
+7,Lowest night CM / order,Hyderabad -52.1431,"select city,round(sum(coalesce(variable_cm,0)-cost)/count(order_id),4) cm_per_order from ledger where band='Night' group by city order by 2 limit 1",Which city has the most negative contribution margin per night order?,"Rank city averages, not total losses."
+8,Night repeat %,85.7159,"select round(100*avg((n>=2)::int),4) repeat_pct from users where n>0","What is the night repeat rate: of customers with at least one night order since launch, what % placed 2 or more?",Distinct buyers with at least two night orders divided by all night buyers.
+9,Refund %,Night 2.7188 · Day 1.8104,"select band,round(100*sum(refunded)/sum(gmv),4) refund_pct from post group by band order by band desc",What is the refund rate (refunded GMV as % of GMV) for night and for day orders since launch?,Sum of refund amounts divided by gross GMV.
+10,Duplicate rows,3702,select count(*)-count(distinct order_id) duplicate_rows from raw,How many duplicate order rows did you remove?,Includes repeated refund IDs as well as repeated purchase IDs.
+11,Raw UTC rows,102224,"select count(*) utc_rows from raw where ends_with(created_at,'Z')",How many raw rows have timestamps stamped in UTC?,Count before deduplication and test exclusions.
+12,Night orders / assigned user and lift,0.746706 0.650129 14.855,"with m as (select avg(n) filter(arm='free_delivery') free_rate,avg(n) filter(arm='control') control_rate from users) select round(free_rate,6) free_rate, round(control_rate,6) control_rate, round(100*(free_rate/control_rate-1),4) lift_pct from m","Experiment: how many night orders per assigned user did the free-delivery group and the control group place since launch, and what is the % lift?","Free rate, control rate, relative percentage lift. All assigned customers included."

@@ -206,7 +206,7 @@ for i, b in ng.groupby("loc"):
     )
     print(i, x.mean() * 42000 - 515200, 1.96 * x.sem() * 42000)
 print(
-    "forecast cm",
+    "benchmark cm",
     14152 * ng.margin.mean() - f / 2,
     "break even",
     f / 2 / ng.margin.mean(),
@@ -234,8 +234,8 @@ for row in load("validation").itertuples():
         sum(abs(daily[row.origin : row.origin + row.horizon] - pred)),
         row.absolute_error,
     )
-assert np.array_equal(load("forecast").orders, np.tile(daily[-7:], 4))
-assert load("forecast").orders.sum() == 14152
+assert np.array_equal(load("benchmark").orders, np.tile(daily[-7:], 4))
+assert load("benchmark").orders.sum() == 14152
 pairs = ng.groupby(["customer_id", "w"]).size().reset_index()
 pairs["first"] = pairs.groupby("customer_id").w.transform("min")
 assert np.array_equal(pairs.groupby(["first", "w"]).size(), load("cohorts").buyers)

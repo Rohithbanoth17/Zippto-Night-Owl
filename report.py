@@ -31,7 +31,7 @@ def cards(*pairs):
 page(
     "CFO decision memo",
     "End the blanket waiver. Test paid nights in Bengaluru.",
-    "Hold expansion. Keep the ₹25 fee as the default. Give operations four weeks to test a smaller footprint in the two highest-loss markets.",
+    "Hold expansion. Restoring the ₹25 fee could recover ₹2.63 lakh over eight weeks, reducing losses by 41.7% to ₹3.68 lakh if control behaviour scales. Test fewer shifts in Gurugram and Hyderabad.",
     cards(
         ("−₹6.32L", "Night contribution"),
         ("−₹21.52", "Per night order"),
@@ -47,7 +47,7 @@ Hyderabad lost the most per order. Gurugram lost the most in total. Reweighting 
 <h2>Mandate for the next 28 nights</h2>
 <b>Pricing</b>　Retain a randomised holdout during fee restoration. Track contribution across all hours and whether prior free users return.<br>
 <b>Operations</b>　Test consolidation on matched nights. Confirm which expenses actually disappear and measure lost orders, delays and refunds.<br>
-<b>Finance</b>　Expand only after positive store contribution and evidence that total user contribution and service levels hold up.
+<b>Finance</b>　Review after 28 nights. Expand only if shifts cover costs and total user contribution and on-time delivery hold up. Extend the test if uncertainty remains.
 <p class="note">Risks　 Eight weeks cannot establish durable habits. The fee test cannot tell us what would happen without night service. Restoring fees could change customer mix, rider utilisation and daytime demand.</p>""",
 )
 e = data("economics")
@@ -156,14 +156,14 @@ page(
 <p>For each city, include zeroes for all control users with no orders there. Multiply mean variable contribution by 42,000 and deduct ₹515,200. Limits use ±1.96 standard errors of the user mean, scaled to the full population. They capture sampling uncertainty only. This scenario assumes no spillovers, capacity changes or lasting effects of earlier free delivery.</p>
 <h2>Four weeks at the current mix · 23 Nov – 20 Dec</h2>"""
     + cards(
-        ("14,152", "Orders expected"),
+        ("14,039", "Orders expected"),
         ("21,154", "Orders to break even"),
-        ("−₹3.41L", "Projected CM"),
+        ("−₹3.47L", "Projected CM"),
     )
     + """
-Repeat the final seven days four times, or 3,538 orders per week. At ₹48.71 before fixed costs and ₹10.304 lakh in shifts, even 10% more volume leaves a ₹2.72 lakh loss. A 10% decline widens the loss to ₹4.10 lakh. These are stress cases.
+Damped Holt projects 14,039 orders at the current mix. At ₹48.71 per order before fixed costs and ₹10.304 lakh in shifts, even 10% higher demand would leave a loss of about ₹3.12 lakh. Demand would need to rise about 51% to cover shifts.
 <h2>Validation against unseen dates</h2>
-At week four, forecast the next 28 days with same-weekday means from one, two or four preceding weeks. Sum absolute daily errors and divide by actual volume. The one-week baseline won at 4.09% versus 4.48% and 5.49%. It also had the lowest aggregate error in four rolling one-week tests.
+At the end of week four, forecast 28 days using seven candidates. Damped Holt had 3.32% weighted absolute error versus 4.09% for repeating the last week. It also had the lowest error across four rolling seven-day tests (3.40%). The validation appendix gives the full comparison.
 <p class="note">One long holdout was used to choose the method. Its score may be optimistic. There is too little history for reliable prediction intervals, holiday effects or extrapolation after a policy change. Refresh weekly.</p>""",
 )
 page(
@@ -185,6 +185,70 @@ page(
 <h2>Where AI was wrong</h2>
 AI assisted with SQL, test design and the dashboard. Its first direct refund join returned zero matches. Inspecting the IDs exposed the −R suffix. After deduplication, stripping that suffix linked all 10,005 refunds. Exact-row deduplication also missed repeated IDs with differing clock formats. A second implementation retained first-seen rows and reproduced both margin totals.
 <p class="note">Sources　 Zippto v1.1 orders, customers, assignments, stores, riders, hourly rates and cost sheet. SQL and generated tables accompany the report. Research references are in README.md.</p>""",
+)
+page(
+    "Unit economics",
+    "Store costs explain most of the gap",
+    "The night order earns ₹118.70 less contribution than its daytime counterpart. Allocating night shifts explains ₹70.23 of that difference.",
+    """
+<h2>Price and cost bridge · night minus day per order</h2>
+<table><tr><th>Driver</th><th>Impact</th></tr>
+<tr><td>Smaller baskets at 22% margin</td><td>−₹22.05</td></tr>
+<tr><td>Lower discounts</td><td>+₹0.20</td></tr>
+<tr><td>Lower average delivery fee</td><td>−₹3.42</td></tr>
+<tr><td>Higher rider costs</td><td>−₹23.19</td></tr>
+<tr><td>Unchanged packaging</td><td>₹0.00</td></tr>
+<tr><td>Additional shifts</td><td>−₹70.23</td></tr></table>
+<p>Rounded rows can differ by a paisa. The ₹2.63 lakh recovery estimate uses the unrounded paid scenario across all four cities. Current losses of ₹6,31,513 would shrink to ₹3,68,266. The remaining gap makes an operating test necessary.</p>
+<h2>Choices for the next pilot</h2>
+<b>Pricing</b>　Hold service areas constant and randomly retain a fee waiver within prior treatment groups. Compare total contribution per assigned user, repeat and daytime purchases. A targeted alternative offers the waiver only to people with no pre-launch purchases. This policy is exploratory.<p>
+<b>Coverage</b>　Test fewer open stores on comparable nights using matched delivery areas. Measure orders turned away, delivery delays and expenses actually avoided. Rerouted orders may cost more. The simulator lets a manager change both retention and avoidable cost.</p>
+<b>Decision</b>　Require positive shift contribution before expanding. If variable contribution is positive and achievable demand covers the gap, optimise. Consolidate only after measured savings exceed lost contribution. End the trial in persistently unviable areas.
+<p class="note">The policy comparison replays 56 nights to keep cost exposure constant. The demand forecast covers the next 28 nights. The two horizons are deliberately separate.</p>""",
+)
+page(
+    "Inference checks",
+    "An extra order cost ₹129 in contribution",
+    "Divide lost variable contribution per assigned user by extra orders per assigned user. Resampling those differences together gives a 95% interval of ₹87–₹203 per incremental order.",
+    """
+<h2>Robustness to customer resampling</h2>"""
+    + tab(
+        data("robust")
+        .iloc[:, :6]
+        .rename(
+            columns={"Boot_low": "Low", "Boot_high": "High", "Adjusted_SE": "Adj. SE"}
+        )
+        .round(4)
+        .astype(object)
+        .fillna("—")
+    )
+    + """
+<p>Resample entire customers separately within arms 2,000 times. Low and High are percentile limits. CUPED subtracts the centred pre-period order count multiplied by its pooled regression coefficient. This barely changes the night contribution result. AOV uses arm totals in each draw.</p>
+<h2>How much can the experiment detect?</h2>
+At 80% power and two-sided 5% significance, the observed standard errors imply approximate detectable changes of 0.042 orders, 1.12 conversion points and ₹2.40 in night CM per assigned user. Small conversion effects remain possible.
+<p>Across six comparisons, Bonferroni adjustment leaves the order and night contribution findings clear. The all-hour contribution result moves from p = 0.020 to 0.122. Do not claim a conclusive all-hour loss.</p>
+<h2>Where did the incentive work?</h2>"""
+    + tab(data("heterogeneity").round(2))
+    + """
+<p>These are changes in variable night contribution per assigned user by home city. The inverse-variance test for differences across the four estimates gives p = 0.604. Market-specific operating decisions reflect cost and demand differences.</p>""",
+)
+page(
+    "Habits and validation",
+    "A repeat order is a low threshold",
+    "85.72% bought twice, but just 25.40% of buyers were active in four or more weeks. Later entrants have fewer chances to qualify.",
+    """
+<h2>Night buyer activity · percentage of buyers</h2>"""
+    + tab(data("depth").round(2))
+    + """
+<p>Of 2,278 buyers active in at least four weeks, 1,686 had negative allocated night contribution. This describes current costs. Losing buyers would leave the same shifts open.</p>
+<h2>Comparable daytime customers</h2>"""
+    + tab(data("matched").round(4))
+    + """
+<p>Within city, match on standardised prior orders, GMV, tenure and AOV (zero if inactive). Matching with replacement used 7,436 peers. Balance gaps fell below 0.002 SD. The −0.063 difference in changes remains descriptive.</p>
+<h2>Forecast error · 28-day horizon</h2>"""
+    + tab(data("models").query("Horizon==28").sort_values("WAPE").round(3))
+    + """
+<p>Daily errors use forecast minus actual. WAPE is total absolute error as a percentage of actual volume. Resampling four weekly error blocks over 20,000 scenarios gives a middle 90% range of 13,865–14,337 orders. This small sample cannot calibrate a predictive interval.</p>""",
 )
 for lo, hi in [(0, 6), (6, 12)]:
     rows = ""
@@ -209,4 +273,5 @@ with sync_playwright() as p:
             'articles=>articles.map(a=>a.querySelector("footer").getBoundingClientRect().top-a.querySelector("footer").previousElementSibling.getBoundingClientRect().bottom)'
         )
         print(name, gap)
+        assert min(gap) > 5
         doc.pdf(path=name + ".pdf", prefer_css_page_size=True, print_background=True)

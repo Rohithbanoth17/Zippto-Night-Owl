@@ -1,0 +1,5 @@
+inactive,arm,users,population,frequency,margin
+False,control,17927,36244,0.6581134601,40.91338492
+False,free_delivery,18317,36244,0.7411694055,27.73295655
+True,control,2975,5756,0.6020168067,36.59285338
+True,free_delivery,2781,5756,0.783171521,28.40129989

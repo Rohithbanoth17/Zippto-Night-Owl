@@ -32,6 +32,25 @@ titles = [
     "Raw UTC rows",
     "Night orders / assigned user and lift",
 ]
+questions = [
+    line.split(". ", 1)[1].replace("**", "")
+    for line in Path("data/questions.md").read_text().splitlines()
+    if line.split(". ")[0].isdigit()
+]
+notes = [
+    "All 16 weeks. Count each delivered ID once.",
+    "Rank by gross GMV less linked refunds.",
+    "Denominator is all post-launch deliveries.",
+    "Use gross basket value before discounts.",
+    "Delivered minutes at or below promise.",
+    "Divide total contribution including idle shifts by deliveries.",
+    "Rank city averages, not total losses.",
+    "Distinct buyers with at least two night orders divided by all night buyers.",
+    "Sum of refund amounts divided by gross GMV.",
+    "Includes repeated refund IDs as well as repeated purchase IDs.",
+    "Count before deduplication and test exclusions.",
+    "Free rate, control rate, relative percentage lift. All assigned customers included.",
+]
 answers = []
 for i, (title, q) in enumerate(zip(titles, qs), 1):
     df = query(q)
@@ -41,9 +60,16 @@ for i, (title, q) in enumerate(zip(titles, qs), 1):
             title,
             " · ".join(" ".join(map(str, row)) for row in df.values.tolist()),
             q.strip(),
+            questions[i - 1],
+            notes[i - 1],
         ]
     )
-save(pd.DataFrame(answers, columns=["Q", "Measure", "Answer", "SQL"]), "answers")
+save(
+    pd.DataFrame(
+        answers, columns=["Q", "Measure", "Answer", "SQL", "Question", "Definition"]
+    ),
+    "answers",
+)
 u = query("from users")
 assert len(u) == u.customer_id.nunique() == 42000
 assert query("select count(*) from orders").iat[0, 0] == 316981
@@ -147,7 +173,7 @@ for location in ["'All'", "city", "store_id"]:
     select loc,period,variant,w,sum(n) orders,sum(gross) gmv,sum(v)-sum(fixed) cm,sum(fixed) fixed,100*countif(n>=2)/count(customer_id) repeat_pct,100*sum(ok)/sum(n) ontime,sum(refunds) refunds from clients group by all"""
                     )
                 )
-save(pd.concat(frames), "dashboard")
+save(pd.concat(frames).sort_values(["loc", "period", "variant", "w"]), "dashboard")
 save(query("select distinct city,store_id from post order by all"), "stores")
 save(
     query(
@@ -186,7 +212,7 @@ save(
             orders=np.tile(daily[-k:].reshape(-1, 7).mean(0), 4),
         )
     ),
-    "forecast",
+    "benchmark",
 )
 save(
     query(
