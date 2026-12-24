@@ -19,6 +19,7 @@ with open("data/cost_sheet.json") as f:
     cost = json.load(f, parse_float=D)
 seen = set()
 m = []
+extra = []
 h = {}
 refund = {}
 control = 0
@@ -43,6 +44,8 @@ for r in rows("orders"):
     if day < 0:
         continue
     city = stores[r["store_id"]]["city"]
+    if city == "Gurugram" and 42 <= day < 49 and t.hour >= 4:
+        extra.append(g)
     if t.hour < 4:
         if 21 <= day < 28 and city == "Mumbai":
             m.append(g)
@@ -78,6 +81,7 @@ values = [
     (sum(contribution) - fixed) / len(contribution),
 ]
 print(values)
+print("Gurugram week 7 daytime AOV", len(extra), sum(extra), sum(extra) / len(extra))
 if len(sys.argv) > 1:
     with open(sys.argv[1]) as f:
         report = json.load(f)

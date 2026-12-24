@@ -88,6 +88,8 @@ On Streamlit Community Cloud, create a public app from this GitHub repository, b
 
 ## Optional Gemini assistant
 
+[Six live checks with Gemini and SQL results](results/gemini-live.json) · [Independent raw-data audit](audit_live.py)
+
 Local SQL works without credentials. For unfamiliar wording, create a key on the [Gemini free tier](https://aistudio.google.com/apikey). In Streamlit Community Cloud, open the deployed app’s Settings → Secrets and add this above any section headers, replacing the placeholder.
 
 ```toml

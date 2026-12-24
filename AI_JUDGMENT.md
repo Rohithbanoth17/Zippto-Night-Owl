@@ -42,3 +42,13 @@ The model adapter was tested with simulated responses, including invalid metrics
 ## Judgment in model selection
 
 The earlier seasonal benchmark was the best of three weekday averages. We tested four additional models using the same time-ordered folds. Damped Holt won both horizons. Selection and evaluation share a short history, so the reported error cannot guarantee future accuracy. A language model did not estimate demand.
+
+## Live Gemini reliability
+
+In an earlier two-question run, the model's Hyderabad daytime refund interpretation failed local validation. SQL was skipped. A second run passed. That failure led us to constrain the six fields at generation time and to retain independent validation. A schema can enforce valid field values while still allowing the wrong city or week. Users review the plan before running a chat query.
+
+The [six-question live report](results/gemini-live.json) records the model's proposed filters and the app's SQL outputs. The prompts go directly to Gemini. Expected filters and numerical answers stay in the application. All six proposals matched on the first attempt in this run. Reproduce the independent check with `python audit_live.py results/gemini-live.json` after fetching the raw files. This small fixed suite does not estimate accuracy on all questions.
+
+The app counts every attempt against the same worker budget. It waits one second and retries once for timeouts, malformed JSON, invalid plan structure or HTTP 500, 502, 503 and 504. It stops for quota or authentication errors and explicit unsupported requests. A valid but incorrect plan fails the benchmark without a retry. Retry paths were tested with simulated failures.
+
+A separate chat check asked “During the seventh week in Gurugram, what was the mean rupee value of a daytime basket?” After approval, the dashboard showed ₹588.04 for Day, both arms, week 7. The raw audit found ₹1,875,262.63 across 3,189 deliveries, or ₹588.040963. This manual chat check is separate from the six-question JSON export.
