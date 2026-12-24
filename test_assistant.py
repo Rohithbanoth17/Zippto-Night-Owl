@@ -90,3 +90,17 @@ with TemporaryDirectory() as directory:
     path.write_text('OPENAI_API_KEY="dummy"')
     assert analyst.runtime_setting({}, {}, [path])[0] is None
 print("Marker routing and isolation passed")
+
+# Distinguish blank mounts from valid TOML comments without echoing any data.
+with TemporaryDirectory() as directory:
+    file = Path(directory) / "secrets.toml"
+    for text, expected in [
+        ("  \n", "empty configuration"),
+        ("# Instructions", "only TOML comments"),
+        ('# OPENAI_API_KEY = "dummy"\n# CONFIG_TEST = "zippto_v2"', "commented out"),
+        ('OPENAI_API_KEY = "dummy', "syntax error"),
+    ]:
+        file.write_text(text)
+        key, status = analyst.runtime_setting({}, {}, [file])
+        assert key is None and expected in status and "dummy" not in status
+print("Safe TOML diagnostics passed")

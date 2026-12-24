@@ -422,15 +422,37 @@ def runtime_setting(settings, environment, paths):
             return value, state + " · setup marker confirmed"
     import tomllib
 
+    # Standard Streamlit TOML sources only. Never activate commented entries.
+    observed = set()
     for path in paths:
         try:
-            with path.open("rb") as source:
-                config = tomllib.load(source)
-        except (OSError, ValueError):
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        if not text.strip():
+            observed.add("empty")
+            continue
+        try:
+            config = tomllib.loads(text)
+        except ValueError:
+            observed.add("invalid")
             continue
         if config.get("CONFIG_TEST") == "zippto_v2":
             value, state = openai_setting(config)
             return value, state + " · setup marker confirmed"
+        if not config:
+            observed.add("comments")
+            if re.search(r"(?im)^\s*#+\s*(?:CONFIG_TEST|OPENAI_API_KEY)\s*=", text):
+                observed.add("disabled")
+    if not environment.get("CONFIG_TEST") and not key:
+        for kind, detail in [
+            ("disabled", "setup lines commented out"),
+            ("invalid", "settings syntax error"),
+            ("comments", "only TOML comments loaded"),
+            ("empty", "empty configuration file delivered"),
+        ]:
+            if kind in observed:
+                return None, detail + " · setup marker absent"
     return None, status + (
         " · setup marker confirmed"
         if environment.get("CONFIG_TEST") == "zippto_v2"
