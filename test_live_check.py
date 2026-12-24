@@ -25,3 +25,64 @@ with patch("analyst.translate", side_effect=plans[::-1]), patch(
 with patch("analyst.translate", side_effect=ValueError("AIzaDummy")):
     report = analyst.model_check("AIzaDummy")
     assert not report["passed"] and "AIzaDummy" not in str(report)
+
+from urllib.error import HTTPError
+import json
+
+with patch("analyst.time.sleep"), patch(
+    "analyst.reserve_call", return_value=True
+) as reserve:
+    for error, n in [
+        (TimeoutError(), 2),
+        (analyst.InvalidPlan(), 2),
+        (json.JSONDecodeError("bad", "", 0), 2),
+        (analyst.Unknown(), 1),
+    ] + [
+        (HTTPError("", c, "", {}, None), 2 if c == 503 else 1)
+        for c in (401, 403, 429, 503)
+    ]:
+        reserve.reset_mock()
+        attempts = []
+        with patch("analyst.translate", side_effect=error) as api:
+            try:
+                analyst.interpret("test", "stub", attempts)
+            except type(error):
+                pass
+            else:
+                raise AssertionError
+            assert api.call_count == reserve.call_count == len(attempts) == n
+    with patch("analyst.translate", side_effect=[TimeoutError(), plans[0]]):
+        log = []
+        assert analyst.interpret("test", "stub", log) == plans[0] and log == [
+            "TimeoutError",
+            "validated",
+        ]
+    with patch("analyst.translate", side_effect=TimeoutError()) as api:
+        reserve.side_effect = [True, False]
+        try:
+            analyst.interpret("test", "stub", [])
+        except analyst.BudgetExceeded:
+            pass
+        else:
+            raise AssertionError
+        assert api.call_count == 1
+with patch("analyst.reserve_call", return_value=True), patch(
+    "analyst.translate",
+    side_effect=[
+        *plans,
+        analyst.parse("Bengaluru night control orders week 2"),
+        dict(
+            metric="ontime",
+            location="Gurugram",
+            period="Day",
+            arm="free_delivery",
+            week=0,
+            mode="value",
+        ),
+        analyst.parse("night repeat rate"),
+        analyst.parse("night contribution margin per order"),
+    ],
+):
+    r = analyst.model_check("stub", True)
+    assert r["passed"] and len(r["checks"]) == 6, r
+    print([row["sql_result"] for row in r["checks"]])

@@ -213,6 +213,21 @@ def parse(q):
     )
 
 
+SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": list(OPTIONS),
+    "properties": {
+        k: (
+            {"type": "integer", "minimum": 0, "maximum": 8}
+            if k == "week"
+            else {"type": "string", "enum": v}
+        )
+        for k, v in OPTIONS.items()
+    },
+}
+
+
 def translate(q, key):
     # Model may only propose a plan, displayed for approval before execution.
     choices = json.dumps(OPTIONS)
@@ -222,12 +237,15 @@ def translate(q, key):
         messages=[
             {
                 "role": "system",
-                "content": "Classify a single Zippto aggregate. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
+                "content": "Classify a single Zippto aggregate. All pilot weeks means integer week 0. Daytime is Day. Refund share of GMV means refund_rate. Repeat customer percentage means repeat. On-time percentage means ontime. Use value for a single aggregate. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
                 + choices,
             },
             {"role": "user", "content": q},
         ],
-        response_format={"type": "json_object"},
+        response_format={
+            "type": "json_schema",
+            "json_schema": {"name": "zippto_plan", "strict": True, "schema": SCHEMA},
+        },
     )
     req = urllib.request.Request(
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -235,9 +253,50 @@ def translate(q, key):
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=12) as response:
-        return validate(
-            json.loads(json.load(response)["choices"][0]["message"]["content"])
-        )
+        message = json.load(response)["choices"][0]["message"]
+        if message.get("refusal"):
+            raise Unknown
+        plan = json.loads(message["content"])
+        if isinstance(plan, dict) and plan.get("metric") == "unsupported":
+            raise Unknown
+        try:
+            return validate(plan)
+        except Unknown as exc:
+            raise InvalidPlan from exc
+
+
+class InvalidPlan(Unknown):
+    pass
+
+
+class BudgetExceeded(Exception):
+    pass
+
+
+def interpret(q, key, attempts):
+    for index in range(2):
+        if not reserve_call():
+            raise BudgetExceeded
+        attempts.append("pending")
+        try:
+            plan = translate(q, key)
+            attempts[-1] = "validated"
+            return plan
+        except Exception as exc:
+            transient = isinstance(
+                exc, (TimeoutError, InvalidPlan, json.JSONDecodeError)
+            ) or (
+                isinstance(exc, urllib.error.HTTPError)
+                and exc.code in (500, 502, 503, 504)
+            )
+            attempts[-1] = (
+                f"HTTP {exc.code}"
+                if isinstance(exc, urllib.error.HTTPError)
+                else type(exc).__name__
+            )
+            if index or not transient:
+                raise
+            time.sleep(1)
 
 
 def answer(p):
@@ -347,6 +406,8 @@ def reserve_call():
 
 
 def safe_error(exc):
+    if isinstance(exc, BudgetExceeded):
+        return "Shared AI allowance reached. Try later or use local queries."
     if isinstance(exc, Unknown):
         return "That interpretation is outside the supported data. Try one pilot metric and one period."
     if isinstance(exc, urllib.error.HTTPError):
@@ -364,7 +425,9 @@ def gemini_setting(settings):
     try:
         if not len(settings):
             return None, "no app settings loaded"
-        candidates = [settings.get(name) for name in ("GEMINI_API_KEY", "gemini_api_key")]
+        candidates = [
+            settings.get(name) for name in ("GEMINI_API_KEY", "gemini_api_key")
+        ]
         for section in ("gemini", "Gemini", "GEMINI", "secrets"):
             group = settings.get(section)
             if isinstance(group, Mapping):
@@ -395,8 +458,8 @@ def gemini_setting(settings):
     return None, "Gemini setting missing or misplaced"
 
 
-def model_check(key):
-    """Two fixed prompts, no local parsing, no arbitrary SQL or credential output."""
+def model_check(key, extended=False):
+    """Fixed prompts, no local parsing, no arbitrary SQL or credential output."""
     from datetime import datetime, timezone
     import math
 
@@ -426,6 +489,59 @@ def model_check(key):
             100 * 258966.20 / 14712791.02,
         ),
     ]
+    if extended:
+        for question, metric, location, period, arm, week, reference in [
+            (
+                "How many night orders came from the control group in Bengaluru during week two?",
+                "orders",
+                "Bengaluru",
+                "Night",
+                "control",
+                2,
+                579,
+            ),
+            (
+                "What percentage of Gurugram daytime deliveries were on time for the free delivery group over the whole pilot?",
+                "ontime",
+                "Gurugram",
+                "Day",
+                "free_delivery",
+                0,
+                66.04991059628,
+            ),
+            (
+                "Across all cities, what percentage of nighttime customers ordered at night at least twice during the pilot?",
+                "repeat",
+                "All",
+                "Night",
+                "All",
+                0,
+                85.71587867975,
+            ),
+            (
+                "Across all pilot weeks and cities, what was contribution margin per night order?",
+                "unit",
+                "All",
+                "Night",
+                "All",
+                0,
+                -21.52177451522,
+            ),
+        ]:
+            tests.append(
+                (
+                    question,
+                    dict(
+                        metric=metric,
+                        location=location,
+                        period=period,
+                        arm=arm,
+                        week=week,
+                        mode="value",
+                    ),
+                    reference,
+                )
+            )
     report = {
         "checked_utc": datetime.now(timezone.utc).isoformat(),
         "requested_model": "gemini-3.5-flash-lite",
@@ -439,11 +555,9 @@ def model_check(key):
             "passed": False,
         }
         report["checks"].append(row)
-        if not reserve_call():
-            row["error"] = "Shared request limit reached."
-            break
+        row["attempts"] = []
         try:
-            plan = translate(prompt, key)
+            plan = interpret(prompt, key, row["attempts"])
             row["model_interpretation"] = plan
             if plan != expected:
                 row["error"] = "Interpretation mismatch. Query skipped."
@@ -454,7 +568,8 @@ def model_check(key):
             row["passed"] = math.isclose(value, reference, rel_tol=1e-8)
         except Exception as exc:
             row["error"] = safe_error(exc)
-            break
+            if not isinstance(exc, (Unknown, json.JSONDecodeError)):
+                break
     report["passed"] = len(report["checks"]) == len(tests) and all(
         x["passed"] for x in report["checks"]
     )
@@ -469,19 +584,20 @@ def verification_ui(st, key):
             )
             return
         st.caption(
-            "Runs up to two calls against your Gemini quota on fixed questions only. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
+            "Each fixed question uses one Gemini call with at most one retry. Shared limits apply. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
         )
-        if st.button("Run two live checks"):
+        extended = st.button("Run six live checks")
+        if st.button("Run two live checks") or extended:
             if time.time() - st.session_state.get("last_request", 0) < 10:
                 st.warning("Wait 10 seconds before checking again.")
             else:
                 st.session_state.last_request = time.time()
                 with st.spinner("Checking live interpretations and SQL…"):
-                    st.session_state.live_test = model_check(key)
+                    st.session_state.live_test = model_check(key, extended)
         report = st.session_state.get("live_test")
         if report:
             (st.success if report["passed"] else st.warning)(
-                "Both checks passed"
+                "All checks passed"
                 if report["passed"]
                 else "Verification incomplete. Review details below."
             )
@@ -523,19 +639,17 @@ def chat(st):
         try:
             st.session_state.history.append((q, answer(parse(q))))
         except Unknown:
-            if use and re.search(r"sk-[A-Za-z0-9_-]{12,}|[\w.+-]+@[\w.-]+|\d{10}", q):
+            if use and re.search(
+                r"(?:AIza|sk-|gsk_)[A-Za-z0-9_-]{12,}|[\w.+-]+@[\w.-]+|\d{10}", q
+            ):
                 st.warning("Remove credentials or personal details from the question.")
             elif use and time.time() - st.session_state.get("last_request", 0) <= 10:
                 st.warning("Please wait 10 seconds between model requests.")
-            elif use and not reserve_call():
-                st.warning(
-                    "Shared AI allowance reached. Try later or use local queries."
-                )
             elif use:
                 st.session_state.last_request = time.time()
                 try:
                     with st.spinner("Interpreting with Gemini…"):
-                        st.session_state.proposal = (q, translate(q, key))
+                        st.session_state.proposal = (q, interpret(q, key, []))
                 except Exception as exc:
                     st.warning(safe_error(exc))
             else:

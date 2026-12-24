@@ -94,6 +94,6 @@ Local SQL works without credentials. For unfamiliar wording, create a key on the
 GEMINI_API_KEY = "YOUR_GEMINI_KEY"
 ```
 
-Save and open **Ask the data → Verify live Gemini responses → Run two live checks**. This uses up to two requests. For your own questions, turn on **Use Gemini for unrecognised wording**. Review the proposed filters before running SQL. Only the current question and classification instructions with allowed options go to Gemini. Keep personal information out of questions and credentials out of Git.
+Save and open **Ask the data → Verify live Gemini responses → Run two live checks**. Or select **Run six live checks** to include group filters, repeat and margin. Each question permits one retry within the shared budget of eight calls per minute per worker. Compare the downloaded report with the raw files using `python audit_live.py night-owl-verification.json` after running the six checks. For your own questions, turn on **Use Gemini for unrecognised wording**. Review the proposed filters before running SQL. Only the current question and classification instructions with allowed options go to Gemini. Keep personal information out of questions and credentials out of Git.
 
 [Gemini 3.5 Flash Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) is a stable model. Availability and [shared free quotas](https://ai.google.dev/gemini-api/docs/rate-limits) may change. Stay on the free tier to avoid charges. Local queries remain available when the quota runs out.
