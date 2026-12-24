@@ -4,7 +4,7 @@ import re, json, time, urllib.request, urllib.error
 from collections import deque
 from collections.abc import Mapping
 from threading import Lock
-from pathlib import Path
+
 import duckdb, pandas as pd
 
 CITIES = ["Bengaluru", "Gurugram", "Hyderabad", "Mumbai"]
@@ -215,33 +215,24 @@ def parse(q):
 
 def translate(q, key):
     # Model may only propose a plan, displayed for approval before execution.
-    schema = {
-        "type": "object",
-        "properties": {
-            k: {"type": "integer" if k == "week" else "string", "enum": v}
-            for k, v in OPTIONS.items()
-        },
-        "required": list(OPTIONS),
-        "additionalProperties": False,
-    }
+    choices = json.dumps(OPTIONS)
     body = dict(
-        model="gpt-4.1-mini",
-        store=False,
+        model="qwen/qwen3.8-27b",
+        reasoning_effort="none",
+        temperature=0,
         max_completion_tokens=180,
         messages=[
             {
                 "role": "system",
-                "content": "Classify a single Zippto aggregate. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates.",
+                "content": "Classify a single Zippto aggregate. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
+                + choices,
             },
             {"role": "user", "content": q},
         ],
-        response_format={
-            "type": "json_schema",
-            "json_schema": {"name": "intent", "strict": True, "schema": schema},
-        },
+        response_format={"type": "json_object"},
     )
     req = urllib.request.Request(
-        "https://api.openai.com/v1/chat/completions",
+        "https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(body).encode(),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
     )
@@ -345,9 +336,13 @@ _lock = Lock()
 def reserve_call():
     with _lock:
         now = time.monotonic()
-        while _calls and _calls[0] <= now - 3600:
+        while _calls and _calls[0] <= now - 86400:
             _calls.popleft()
-        if len(_calls) >= 60 or sum(t > now - 60 for t in _calls) >= 8:
+        if (
+            len(_calls) >= 90
+            or sum(t > now - 3600 for t in _calls) >= 60
+            or sum(t > now - 60 for t in _calls) >= 8
+        ):
             return False
         _calls.append(now)
         return True
@@ -357,33 +352,25 @@ def safe_error(exc):
     if isinstance(exc, Unknown):
         return "That interpretation is outside the supported data. Try one pilot metric and one period."
     if isinstance(exc, urllib.error.HTTPError):
-        if exc.code == 429:
-            try:
-                if json.load(exc).get("error", {}).get("code") == "insufficient_quota":
-                    return "OpenAI reports insufficient API quota. The app owner should check project billing and credits."
-            except Exception:
-                pass
         return {
-            401: "OpenAI rejected the API credential. Check the app secret.",
-            403: "OpenAI denied access. Check project and model permissions.",
+            401: "Groq rejected the API credential. Check the app secret.",
+            403: "Groq denied access. Check project and model permissions.",
             404: "Model unavailable. Check project model access.",
-            429: "OpenAI rate or usage limit reached. Retry later or check project limits.",
-        }.get(exc.code, "OpenAI request failed. Local questions still work.")
+            429: "Groq rate or usage limit reached. Retry later or check project limits.",
+        }.get(exc.code, "Groq request failed. Local questions still work.")
     return "No verified model response. Try again later or use a local question."
 
 
-def openai_setting(settings):
-    """Only use explicit OpenAI settings. Never disclose values or enumerate secret names."""
+def groq_setting(settings):
+    """Only use explicit Groq settings. Never disclose values or enumerate secret names."""
     try:
         if not len(settings):
             return None, "no app settings loaded"
-        candidates = [
-            settings.get(name) for name in ("OPENAI_API_KEY", "openai_api_key")
-        ]
-        for section in ("openai", "OpenAI", "OPENAI", "secrets"):
+        candidates = [settings.get(name) for name in ("GROQ_API_KEY", "groq_api_key")]
+        for section in ("groq", "Groq", "GROQ", "secrets"):
             group = settings.get(section)
             if isinstance(group, Mapping):
-                names = ["OPENAI_API_KEY", "openai_api_key"]
+                names = ["GROQ_API_KEY", "groq_api_key"]
                 if section != "secrets":
                     names.extend(["api_key", "API_KEY"])
                 candidates.extend(group.get(name) for name in names)
@@ -395,69 +382,19 @@ def openai_setting(settings):
         if value is None:
             continue
         if not isinstance(value, str):
-            return None, "OpenAI setting must be a quoted string"
+            return None, "Groq setting must be a quoted string"
         value = value.strip()
         if not value:
-            return None, "OpenAI setting is empty"
-        if not value.isascii() or not value.isprintable() or " " in value:
-            return None, "OpenAI setting has invalid characters"
+            return None, "Groq setting is empty"
+        if (
+            not value.startswith("gsk_")
+            or not value.isascii()
+            or not value.isprintable()
+            or " " in value
+        ):
+            return None, "Groq setting has invalid characters"
         return value, "optional model available"
-    return None, "OpenAI setting missing or misplaced"
-
-
-def runtime_setting(settings, environment, paths):
-    """Use fallback sources only when the owner explicitly marked them for this app."""
-    key, status = openai_setting(settings)
-    try:
-        if settings.get("CONFIG_TEST") == "zippto_v2":
-            return key, status + " · setup marker confirmed"
-    except Exception:
-        pass
-    if key:
-        return key, status
-    if environment.get("CONFIG_TEST") == "zippto_v2":
-        fallback = environment.get("OPENAI_API_KEY")
-        if fallback:
-            value, state = openai_setting({"OPENAI_API_KEY": fallback})
-            return value, state + " · setup marker confirmed"
-    import tomllib
-
-    # Standard Streamlit TOML sources only. Never activate commented entries.
-    observed = set()
-    for path in paths:
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError):
-            continue
-        if not text.strip():
-            observed.add("empty")
-            continue
-        try:
-            config = tomllib.loads(text)
-        except ValueError:
-            observed.add("invalid")
-            continue
-        if config.get("CONFIG_TEST") == "zippto_v2":
-            value, state = openai_setting(config)
-            return value, state + " · setup marker confirmed"
-        if not config:
-            observed.add("comments")
-            if re.search(r"(?im)^\s*#+\s*(?:CONFIG_TEST|OPENAI_API_KEY)\s*=", text):
-                observed.add("disabled")
-    if not environment.get("CONFIG_TEST") and not key:
-        for kind, detail in [
-            ("disabled", "setup lines commented out"),
-            ("invalid", "settings syntax error"),
-            ("comments", "only TOML comments loaded"),
-            ("empty", "empty configuration file delivered"),
-        ]:
-            if kind in observed:
-                return None, detail + " · setup marker absent"
-    return None, status + (
-        " · setup marker confirmed"
-        if environment.get("CONFIG_TEST") == "zippto_v2"
-        else " · setup marker absent"
-    )
+    return None, "Groq setting missing or misplaced"
 
 
 def model_check(key):
@@ -493,7 +430,7 @@ def model_check(key):
     ]
     report = {
         "checked_utc": datetime.now(timezone.utc).isoformat(),
-        "requested_model": "gpt-4.1-mini",
+        "requested_model": "qwen/qwen3.8-27b",
         "checks": [],
     }
     for prompt, expected, reference in tests:
@@ -527,12 +464,14 @@ def model_check(key):
 
 
 def verification_ui(st, key):
-    with st.expander("Verify live OpenAI responses"):
+    with st.expander("Verify live Qwen responses"):
         if not key:
-            st.warning("No OpenAI key detected. No API request was sent.")
+            st.warning(
+                "To enable Qwen, add GROQ_API_KEY in Streamlit Secrets. Local questions work without a key."
+            )
             return
         st.caption(
-            "Runs up to two billable OpenAI calls on fixed questions only. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
+            "Runs up to two Qwen calls against your Groq quota on fixed questions only. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
         )
         if st.button("Run two live checks"):
             if time.time() - st.session_state.get("last_request", 0) < 10:
@@ -565,27 +504,18 @@ def chat(st):
     st.caption(
         "One metric per question. Default scope is nights, both arms and all eight launch weeks. Say “all hours” to include day. Lift compares free with control across the full pilot."
     )
-    import os
-
-    key, status = runtime_setting(
-        st.secrets,
-        os.environ,
-        (
-            Path.cwd() / ".streamlit" / "secrets.toml",
-            Path.home() / ".streamlit" / "secrets.toml",
-        ),
-    )
+    key, status = groq_setting(st.secrets)
     use = key and st.toggle(
-        "Use OpenAI for unrecognised wording",
+        "Use Qwen via Groq for unrecognised wording",
         help="Sends your question only. Do not include personal information.",
     )
     st.caption(
-        "Local SQL · " + (status if key else f"offline interpretation · {status}")
+        "Local SQL · " + (status if key else "offline interpretation · Qwen optional")
     )
     verification_ui(st, key)
     if use:
         st.info(
-            "Try “During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?” Local queries run first. Only unrecognised wording is sent to OpenAI. Review the proposed scope before running SQL."
+            "Try “During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?” Local queries run first. Only unrecognised wording is sent to Groq. Review the proposed scope before running SQL."
         )
     if "history" not in st.session_state:
         st.session_state.history = []
@@ -606,7 +536,7 @@ def chat(st):
             elif use:
                 st.session_state.last_request = time.time()
                 try:
-                    with st.spinner("Interpreting with OpenAI…"):
+                    with st.spinner("Interpreting with Qwen via Groq…"):
                         st.session_state.proposal = (q, translate(q, key))
                 except Exception as exc:
                     st.warning(safe_error(exc))
@@ -620,7 +550,7 @@ def chat(st):
         text, plan = st.session_state.proposal
         st.text(text)
         st.caption(
-            "OpenAI · gpt-4.1-mini · proposed interpretation · week 0 means all weeks"
+            "Groq · qwen/qwen3.8-27b · proposed interpretation · week 0 means all weeks"
         )
         st.json(plan)
         if st.button("Run this interpretation"):
@@ -631,7 +561,7 @@ def chat(st):
                     (
                         text,
                         (
-                            "OpenAI interpretation · verified SQL result\n" + msg,
+                            "Qwen interpretation · verified SQL result\n" + msg,
                             table,
                             sql,
                             args,

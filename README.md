@@ -85,3 +85,15 @@ On Streamlit Community Cloud, create a public app from this GitHub repository, b
 - [Delta method for ratio metrics](https://www.microsoft.com/en-us/research/publication/applying-the-delta-method-in-metric-analytics-a-practical-guide-with-novel-ideas/) informed customer-level uncertainty for AOV and orders per buyer.
 - [Forecasting principles](https://otexts.com/fpp3/tscv.html) and [seasonal benchmarks](https://otexts.com/fpp3/simple-methods.html) informed time-ordered validation.
 - [Streamlit caching](https://docs.streamlit.io/develop/concepts/architecture/caching) and [Community Cloud operations](https://docs.streamlit.io/deploy/streamlit-community-cloud/manage-your-app) informed the decision to serve small audited aggregates.
+
+## Optional Qwen assistant
+
+Local SQL works without credentials. For unfamiliar wording, create a key on the [Groq Free plan](https://console.groq.com/keys). In Streamlit Community Cloud, open the deployed app’s Settings → Secrets and add this above any section headers, replacing the placeholder.
+
+```toml
+GROQ_API_KEY = "YOUR_GROQ_KEY"
+```
+
+Save and open **Ask the data → Verify live Qwen responses → Run two live checks**. This uses up to two requests. For your own questions, turn on **Use Qwen via Groq for unrecognised wording**. Review the proposed filters before running SQL. Only the current question and classification instructions with allowed options go to Groq. Keep personal information out of questions and credentials out of Git.
+
+[Qwen 3.8 27B](https://console.groq.com/docs/model/qwen/qwen3.8-27b) is a preview model. Availability and [shared free quotas](https://console.groq.com/docs/rate-limits) may change. Stay on the Free plan to avoid charges. Local queries remain available when the quota runs out.
