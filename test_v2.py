@@ -110,7 +110,10 @@ plan = parse("night orders")
 with patch("urllib.request.urlopen", return_value=fake(plan)) as call:
     assert translate("night orders", "stub") == plan
     req = call.call_args.args[0]
-    assert req.full_url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert (
+        req.full_url
+        == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    )
     body = json.loads(req.data)
     assert body["model"] == "gemini-3.5-flash-lite"
     assert body["response_format"]["type"] == "json_schema"
@@ -179,3 +182,35 @@ a = scenarios(read, ["SBEN01"], 1, 1, 0, ["Bengaluru"])
 assert a.iloc[-1, 2] == round(36244 * 40.91338492 + 5756 * 28.40129989) - 2060800
 assert a.iloc[3, 2] == 72585
 assert (read("errors").orders.to_numpy() == [29673, 23876, 29422, 29343]).all()
+
+from analyst import explicit_week, InvalidPlan
+
+assert explicit_week("the first week") == explicit_week("week one") == 1
+assert explicit_week("over the eight weeks") == 0
+assert explicit_week("week eight") == 8
+for question in ("week 12", "week 0", "week two and week 3"):
+    try:
+        explicit_week(question)
+    except Unknown:
+        pass
+    else:
+        raise AssertionError
+with patch("urllib.request.urlopen", return_value=fake(plan)):
+    try:
+        translate("night orders in the first week", "stub")
+    except InvalidPlan:
+        pass
+    else:
+        raise AssertionError
+
+from analyst import interpret
+
+for q in ("night GMV in Delhi", "noida orders", "week 12 revenue"):
+    with patch("analyst.translate") as api:
+        try:
+            interpret(q, "stub", [])
+        except Unknown:
+            pass
+        else:
+            raise AssertionError
+        assert not api.called

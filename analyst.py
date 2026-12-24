@@ -80,7 +80,17 @@ def validate(p):
     return p
 
 
+def check_place(q):
+    if re.search(
+        r"\b(delhi|kolkata|pune|chennai|noida|jaipur|ahmedabad|kochi|lucknow|surat|nagpur|patna|indore|chandigarh)\b",
+        q,
+        re.I,
+    ):
+        raise Unknown
+
+
 def parse(q):
+    check_place(q)
     s = (
         q.lower()
         .strip()
@@ -228,16 +238,43 @@ SCHEMA = {
 }
 
 
+def explicit_week(question):
+    words = "one two three four five six seven eight".split()
+    ordinals = "first second third fourth fifth sixth seventh eighth".split()
+    options = {word: i for seq in [words, ordinals] for i, word in enumerate(seq, 1)}
+    s = question.lower()
+    refs = re.findall(r"\bweek\s+(\d+|" + "|".join(words) + r")\b", s)
+    refs += re.findall(r"\b(" + "|".join(ordinals) + r")\s+week\b", s)
+    nums = {int(w) if w.isdigit() else options[w] for w in refs}
+    if len(nums) > 1 or any(n not in range(1, 9) for n in nums):
+        raise Unknown
+    if nums:
+        return nums.pop()
+    if re.search(
+        r"\b(?:all (?:the )?|over the |across the )?(?:eight|8) weeks\b|\bentire pilot\b",
+        s,
+    ):
+        return 0
+    return None
+
+
 def translate(q, key):
     # Model may only propose a plan, displayed for approval before execution.
     choices = json.dumps(OPTIONS)
+    try:
+        week = explicit_week(q)
+    except Unknown:
+        week = None  # allow the model to decline the out-of-range request
+    if week is not None:
+        choices += f" Explicit time scope parsed from user wording: week={week}. Preserve it for supported questions."
+
     body = dict(
         model="gemini-3.5-flash-lite",
         max_tokens=2048,
         messages=[
             {
                 "role": "system",
-                "content": "Classify a single Zippto aggregate. All pilot weeks means integer week 0. Daytime is Day. Refund share of GMV means refund_rate. Repeat customer percentage means repeat. On-time percentage means ontime. Use value for a single aggregate. Around the clock means All hours. Explicitly reject multiple metrics, non-pilot weeks, requests for personal records and undefined superlatives using metric unsupported. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
+                "content": "Classify a single Zippto aggregate. Orders and completed deliveries are the same count. The pilot spans weeks 1 through 8. All pilot weeks means integer week 0. Daytime is Day. Refund share of GMV means refund_rate. Repeat customer percentage means repeat. On-time percentage means ontime. Use value for a single aggregate. Around the clock means All hours. Explicitly reject multiple metrics, non-pilot weeks, requests for personal records and undefined superlatives using metric unsupported. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
                 + choices,
             },
             {"role": "user", "content": q},
@@ -260,7 +297,16 @@ def translate(q, key):
         if isinstance(plan, dict) and plan.get("metric") == "unsupported":
             raise Unknown
         try:
-            return validate(plan)
+            result = validate(plan)
+            places = [
+                city for city in CITIES if re.search(r"\b" + city + r"\b", q, re.I)
+            ]
+            if len(places) == 1 and result["location"] != places[0]:
+                raise InvalidPlan
+            required_week = explicit_week(q)
+            if required_week is not None and required_week != result["week"]:
+                raise InvalidPlan
+            return result
         except Unknown as exc:
             raise InvalidPlan from exc
 
@@ -274,6 +320,8 @@ class BudgetExceeded(Exception):
 
 
 def interpret(q, key, attempts):
+    check_place(q)
+    explicit_week(q)
     for index in range(2):
         if not reserve_call():
             raise BudgetExceeded
@@ -545,10 +593,13 @@ def model_check(key, extended=False, batch=0):
     if batch:
         from pathlib import Path
 
-        assert 1 <= batch <= 4
-        tests = json.loads(Path("results/cases.json").read_text())[
-            6 * (batch - 1) : 6 * batch
-        ]
+        assert 1 <= batch <= 5
+        catalog = json.loads(Path("results/cases.json").read_text())
+        tests = (
+            [catalog[k] for k in (2, 12, 17, 18)]
+            if batch == 5
+            else catalog[6 * (batch - 1) : 6 * batch]
+        )
     report = {
         "batch": batch,
         "checked_utc": datetime.now(timezone.utc).isoformat(),
@@ -579,6 +630,7 @@ def model_check(key, extended=False, batch=0):
             if expected is None and type(exc) is Unknown:
                 row["passed"] = True
                 row["rejected"] = True
+                row["source"] = "Gemini" if row["attempts"] else "Local scope check"
                 continue
             row["error"] = safe_error(exc)
             if not isinstance(exc, (Unknown, json.JSONDecodeError)):
@@ -599,7 +651,7 @@ def verification_ui(st, key):
             )
             return
         st.caption(
-            "Each fixed question uses one Gemini call with at most one retry. Shared limits apply. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
+            "Local scope checks can reject a request before Gemini. Each model call allows one retry. Shared limits apply. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
         )
         extended = st.button("Run six live checks")
         st.caption(
@@ -611,6 +663,8 @@ def verification_ui(st, key):
         ):
             if st.button(f"Set {i} · {label}"):
                 batch = i
+        if st.button("Retest week and city handling"):
+            batch = 5
         if st.button("Run two live checks") or extended or batch:
             if time.time() - st.session_state.get("last_request", 0) < 10:
                 st.warning("Wait 10 seconds before checking again.")

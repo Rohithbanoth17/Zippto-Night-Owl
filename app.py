@@ -46,7 +46,7 @@ def table(f):
 
 
 from analyst import money, chat
-import views
+import views, executive
 
 
 def line(df, x, y):
@@ -80,7 +80,7 @@ def bars(df, x, y):
 
 with st.sidebar:
     st.html('<div class="brand">◐　ZIPPTO　 /　 NIGHT OWL</div>')
-    st.caption("FINANCE & GROWTH　 /　 VERSION 2.0")
+    st.caption("FINANCE & GROWTH　 /　 VERSION 2.1")
     pages = [
         "Overview",
         "Explore orders",
@@ -105,9 +105,9 @@ with st.sidebar:
 base = select().iloc[0]
 if page == pages[0]:
     hero(
-        "01　 /　 EXECUTIVE BRIEF",
-        "Keep the strongest stores. End the blanket waiver.",
-        "Nights earned ₹48.71 per order before store costs. Each order had to cover ₹70.23. Test paid delivery in Bengaluru first.",
+        "01　 /　 COMPETITION EDITION",
+        "Restore the ₹25 fee. Test Bengaluru first.",
+        "Nights earned ₹48.71 per order before store costs. Shifts cost ₹70.23 per order. Hold expansion until paid nights cover costs.",
     )
     metrics(
         [
@@ -117,6 +117,13 @@ if page == pages[0]:
             ("Day CM / order", money(select(band="Day").iloc[0].unit)),
         ]
     )
+    left, right = st.columns([1.15, 1])
+    with left:
+        st.subheader("Why nights lose ₹21.52 per order")
+        executive.waterfall(read)
+    with right:
+        st.subheader("What restoring the fee could recover")
+        executive.recovery(read)
     a, b = st.columns(2)
     with a:
         st.subheader("Where losses concentrate")
@@ -326,6 +333,7 @@ elif page == pages[3]:
     st.caption(
         "Control 20,902 · Free 21,098 · Split p = 0.339 · City balance p = 0.492 · Zero night fee mismatches. Buyers are selected after assignment."
     )
+    executive.thresholds()
 elif page == pages[4]:
     hero(
         "04　 /　 RETENTION",
@@ -382,6 +390,7 @@ elif page == pages[4]:
     st.write(
         "Night adopters averaged 3.454 day orders before launch and 3.439 after. Others moved from 3.399 to 3.437. These self-selected groups differ before launch. The randomised waiver changed day orders by +0.033 per user (95% CI −0.026 to +0.091)."
     )
+    executive.sensitivity(read)
 elif page == pages[5]:
     hero(
         "05　 /　 PLANNING",
@@ -453,6 +462,7 @@ elif page == pages[5]:
         )
         table(read("validation"))
         table(read("forecast"))
+    executive.stress(read)
     views.strategy(read)
 elif page == pages[6]:
     chat(st)

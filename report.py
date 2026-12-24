@@ -16,7 +16,7 @@ pages = []
 def page(section, title, lead, body):
     i = len(pages) + 1
     pages.append(
-        f"<article><header>ZIPPTO　 /　 NIGHT OWL <span>{section.upper()}</span></header><h1>{title}</h1><aside>{lead}</aside>{body}<footer>Finance & Growth　 /　 28 Sep – 22 Nov 2026　 /　 INR · IST<span>{i:02d}　 /　 PILOT REVIEW</span></footer></article>"
+        f"<article><header>ZIPPTO　 /　 NIGHT OWL　2.1 <span>{section.upper()}</span></header><h1>{title}</h1><aside>{lead}</aside>{body}<footer>Finance & Growth　 /　 28 Sep – 22 Nov 2026　 /　 INR · IST<span>{i:02d}　 /　 PILOT REVIEW</span></footer></article>"
     )
 
 
@@ -30,8 +30,8 @@ def cards(*pairs):
 
 page(
     "CFO decision memo",
-    "End the blanket waiver. Test paid nights in Bengaluru.",
-    "Hold expansion. Restoring the ₹25 fee could recover ₹2.63 lakh over eight weeks, reducing losses by 41.7% to ₹3.68 lakh if control behaviour scales. Test fewer shifts in Gurugram and Hyderabad.",
+    "Restore the ₹25 fee. Start with Bengaluru.",
+    "Approve a 28-night pricing test and freeze expansion. At the same staffing level, scaling control behaviour could recover ₹2.63 lakh over eight weeks. That still leaves a ₹3.68 lakh loss.",
     cards(
         ("−₹6.32L", "Night contribution"),
         ("−₹21.52", "Per night order"),
@@ -46,8 +46,8 @@ Free delivery lifted orders per assigned user by 14.855% but reduced night contr
 Hyderabad lost the most per order. Gurugram lost the most in total. Reweighting paid users to the whole pilot suggests Bengaluru could cover store costs. Mumbai remains uncertain. The other two markets still lose money even under paid delivery.
 <h2>Mandate for the next 28 nights</h2>
 <b>Pricing</b>　Retain a randomised holdout during fee restoration. Track contribution across all hours and whether prior free users return.<br>
-<b>Operations</b>　Test consolidation on matched nights. Confirm which expenses actually disappear and measure lost orders, delays and refunds.<br>
-<b>Finance</b>　Review after 28 nights. Expand only if shifts cover costs and total user contribution and on-time delivery hold up. Extend the test if uncertainty remains.
+<b>Operations</b>　Test fewer shifts in Hyderabad and Gurugram. Measure avoidable costs, lost orders and delays.<br>
+<b>Finance</b>　At day 28, require paid shifts to cover costs. Proposed lower 95% bounds must exceed ₹0 for the all-hours contribution gain per assigned user and −2 points for the on-time change. Hold if inconclusive.
 <p class="note">Risks　 Eight weeks cannot establish durable habits. The fee test cannot tell us what would happen without night service. Restoring fees could change customer mix, rider utilisation and daytime demand.</p>""",
 )
 e = data("economics")
@@ -250,6 +250,23 @@ page(
     + """
 <p>Daily errors use forecast minus actual. WAPE is total absolute error as a percentage of actual volume. Resampling four weekly error blocks over 20,000 scenarios gives a middle 90% range of 13,865–14,337 orders. This small sample cannot calibrate a predictive interval.</p>""",
 )
+page("Decision tests","Can higher demand rescue the network?",
+"Even 10% more orders would leave a ₹2.78 lakh loss over 28 nights at current margins. Restoring fees projects a smaller loss despite lower volume.",
+"<h2>Network · next 28 nights, all 16 stores open</h2>"+tab(data("stress").query("City=='Network'").drop(columns="City").round(0))+
+"""<p>Current mix preserves observed variable contribution per order. Paid demand scales forecast orders by control orders per user divided by pooled orders per user. Paid margins use the control arm. Shortfall (Gap) is break-even less projected volume.</p>
+<h2>Paid scenario · contribution in rupees</h2>"""+tab(data("stress").query("City!='Network' and Scenario=='Restore fee'").drop(columns="Scenario").round(0))+
+"""<p>City shares begin at observed volumes. Each share is then adjusted for city-specific control demand using all assigned users. Negative gaps indicate spare volume above break-even. The fee scenario assumes no lasting effect of the previous waiver.</p>
+<h2>How reliable is the forecast?</h2>"""+tab(data("calibration").round(1))+
+"""<p>Rolling weekly forecasts start after 14 days. The illustrative 80% band uses the ceiling of 0.8 × (n + 1) as the rank among n previous absolute weekly errors. Two checks give little evidence about future coverage. Only one independent 28-day block was available for model comparison.</p>""")
+page("Customer sensitivity","Daytime demand shows little spillover",
+"Night adopters placed slightly fewer additional daytime orders than comparable non-adopters across all four matching definitions.",
+"<h2>Post-launch change relative to the eight weeks before launch</h2>"+tab(data("sensitivity").round(4))+
+"""<p>Compare buyers and non-buyers in the same city, adding exact prior order counts, experiment arm and 60-day tenure bands. Weight each retained stratum by its number of night adopters. Coverage is the percentage of adopters with a comparison group.</p>
+<p>DayGap measures the difference in changes in daytime orders per user. PreGap repeats that comparison between the two halves of the pre-period. Small placebo gaps are reassuring but cannot rule out changes in preferences or other unobserved differences.</p>
+<h2>Design the next trial before restoring fees</h2>
+<p>Within Bengaluru, randomise fee restoration within prior assignment and keep a concurrent holdout. Track total contribution across every assigned user, including inactive accounts. Agree the smallest useful effect and power the test before launch.</p>
+<p>Run the consolidation test separately. Randomise comparable store-night blocks, measure nearby store demand and attribute only avoidable expenses to closure. Use uncertainty estimates at the randomisation level.</p>
+<p class="note">Proposed approval rule　Require paid shifts to break even. Require lower 95% bounds above zero for all-hours contribution improvement and above −2 percentage points for on-time change. The tolerance is a management proposal. Hold expansion if any condition is inconclusive.</p>""")
 for lo, hi in [(0, 6), (6, 12)]:
     rows = ""
     for r in data("answers").iloc[lo:hi].itertuples():
