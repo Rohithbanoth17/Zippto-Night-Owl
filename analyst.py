@@ -460,6 +460,103 @@ def runtime_setting(settings, environment, paths):
     )
 
 
+def model_check(key):
+    """Two fixed prompts, no local parsing, no arbitrary SQL or credential output."""
+    from datetime import datetime, timezone
+    import math
+
+    tests = [
+        (
+            "During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?",
+            dict(
+                metric="aov",
+                location="Mumbai",
+                period="Night",
+                arm="All",
+                week=4,
+                mode="value",
+            ),
+            507721.08 / 1074,
+        ),
+        (
+            "Across the entire pilot in Hyderabad, what percentage of daytime GMV went back as refunds?",
+            dict(
+                metric="refund_rate",
+                location="Hyderabad",
+                period="Day",
+                arm="All",
+                week=0,
+                mode="value",
+            ),
+            100 * 258966.20 / 14712791.02,
+        ),
+    ]
+    report = {
+        "checked_utc": datetime.now(timezone.utc).isoformat(),
+        "requested_model": "gpt-4.1-mini",
+        "checks": [],
+    }
+    for prompt, expected, reference in tests:
+        row = {
+            "prompt": prompt,
+            "expected": expected,
+            "reference": round(reference, 6),
+            "passed": False,
+        }
+        report["checks"].append(row)
+        if not reserve_call():
+            row["error"] = "Shared request limit reached."
+            break
+        try:
+            plan = translate(prompt, key)
+            row["model_interpretation"] = plan
+            if plan != expected:
+                row["error"] = "Interpretation mismatch. Query skipped."
+                continue
+            _, frame, _, _ = answer(plan)
+            value = float(frame.iloc[0, 1])
+            row["sql_result"] = round(value, 6)
+            row["passed"] = math.isclose(value, reference, rel_tol=1e-8)
+        except Exception as exc:
+            row["error"] = safe_error(exc)
+            break
+    report["passed"] = len(report["checks"]) == len(tests) and all(
+        x["passed"] for x in report["checks"]
+    )
+    return report
+
+
+def verification_ui(st, key):
+    with st.expander("Verify live OpenAI responses"):
+        if not key:
+            st.warning("No OpenAI key detected. No API request was sent.")
+            return
+        st.caption(
+            "Runs up to two billable OpenAI calls on fixed questions only. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
+        )
+        if st.button("Run two live checks"):
+            if time.time() - st.session_state.get("last_request", 0) < 10:
+                st.warning("Wait 10 seconds before checking again.")
+            else:
+                st.session_state.last_request = time.time()
+                with st.spinner("Checking live interpretations and SQL…"):
+                    st.session_state.live_test = model_check(key)
+        report = st.session_state.get("live_test")
+        if report:
+            (st.success if report["passed"] else st.warning)(
+                "Both checks passed"
+                if report["passed"]
+                else "Verification incomplete. Review details below."
+            )
+            st.json(report)
+            st.download_button(
+                "Download verification report",
+                json.dumps(report, indent=2),
+                "night-owl-verification.json",
+                "application/json",
+            )
+
+
 def chat(st):
     st.title("Ask the data")
     st.write(
@@ -485,6 +582,7 @@ def chat(st):
     st.caption(
         "Local SQL · " + (status if key else f"offline interpretation · {status}")
     )
+    verification_ui(st, key)
     if use:
         st.info(
             "Try “During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?” Local queries run first. Only unrecognised wording is sent to OpenAI. Review the proposed scope before running SQL."
