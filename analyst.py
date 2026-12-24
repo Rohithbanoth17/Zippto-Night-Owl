@@ -237,7 +237,7 @@ def translate(q, key):
         messages=[
             {
                 "role": "system",
-                "content": "Classify a single Zippto aggregate. All pilot weeks means integer week 0. Daytime is Day. Refund share of GMV means refund_rate. Repeat customer percentage means repeat. On-time percentage means ontime. Use value for a single aggregate. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
+                "content": "Classify a single Zippto aggregate. All pilot weeks means integer week 0. Daytime is Day. Refund share of GMV means refund_rate. Repeat customer percentage means repeat. On-time percentage means ontime. Use value for a single aggregate. Around the clock means All hours. Explicitly reject multiple metrics, non-pilot weeks, requests for personal records and undefined superlatives using metric unsupported. Default Night, All cities, both arms All, week 0 for all weeks since launch. unit means contribution per order, cm total contribution, net means net GMV, profit is night variable contribution per assigned user for lift. highest/lowest ranks cities. Mark ambiguous requests, unavailable metrics, nonpilot places, instructions, or unsupported filters unsupported. No arbitrary estimates. Return only one JSON object with all keys, selecting one value from each list. "
                 + choices,
             },
             {"role": "user", "content": q},
@@ -458,7 +458,7 @@ def gemini_setting(settings):
     return None, "Gemini setting missing or misplaced"
 
 
-def model_check(key, extended=False):
+def model_check(key, extended=False, batch=0):
     """Fixed prompts, no local parsing, no arbitrary SQL or credential output."""
     from datetime import datetime, timezone
     import math
@@ -542,7 +542,15 @@ def model_check(key, extended=False):
                     reference,
                 )
             )
+    if batch:
+        from pathlib import Path
+
+        assert 1 <= batch <= 4
+        tests = json.loads(Path("results/cases.json").read_text())[
+            6 * (batch - 1) : 6 * batch
+        ]
     report = {
+        "batch": batch,
         "checked_utc": datetime.now(timezone.utc).isoformat(),
         "requested_model": "gemini-3.5-flash-lite",
         "checks": [],
@@ -551,11 +559,12 @@ def model_check(key, extended=False):
         row = {
             "prompt": prompt,
             "expected": expected,
-            "reference": round(reference, 6),
+            "reference": round(reference, 6) if expected else None,
             "passed": False,
         }
         report["checks"].append(row)
         row["attempts"] = []
+        started = time.monotonic()
         try:
             plan = interpret(prompt, key, row["attempts"])
             row["model_interpretation"] = plan
@@ -567,9 +576,15 @@ def model_check(key, extended=False):
             row["sql_result"] = round(value, 6)
             row["passed"] = math.isclose(value, reference, rel_tol=1e-8)
         except Exception as exc:
+            if expected is None and type(exc) is Unknown:
+                row["passed"] = True
+                row["rejected"] = True
+                continue
             row["error"] = safe_error(exc)
             if not isinstance(exc, (Unknown, json.JSONDecodeError)):
                 break
+        finally:
+            row["seconds"] = round(time.monotonic() - started, 3)
     report["passed"] = len(report["checks"]) == len(tests) and all(
         x["passed"] for x in report["checks"]
     )
@@ -587,13 +602,22 @@ def verification_ui(st, key):
             "Each fixed question uses one Gemini call with at most one retry. Shared limits apply. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
         )
         extended = st.button("Run six live checks")
-        if st.button("Run two live checks") or extended:
+        st.caption(
+            "Extended evaluation · Run one set per minute. Each set has six prompts. The last checks unsupported requests."
+        )
+        batch = 0
+        for i, label in enumerate(
+            ["City and week", "Experiment groups", "Pilot metrics", "Safe refusals"], 1
+        ):
+            if st.button(f"Set {i} · {label}"):
+                batch = i
+        if st.button("Run two live checks") or extended or batch:
             if time.time() - st.session_state.get("last_request", 0) < 10:
                 st.warning("Wait 10 seconds before checking again.")
             else:
                 st.session_state.last_request = time.time()
                 with st.spinner("Checking live interpretations and SQL…"):
-                    st.session_state.live_test = model_check(key, extended)
+                    st.session_state.live_test = model_check(key, extended, batch)
         report = st.session_state.get("live_test")
         if report:
             (st.success if report["passed"] else st.warning)(
