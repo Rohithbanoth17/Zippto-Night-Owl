@@ -405,6 +405,39 @@ def openai_setting(settings):
     return None, "OpenAI setting missing or misplaced"
 
 
+def runtime_setting(settings, environment, paths):
+    """Use fallback sources only when the owner explicitly marked them for this app."""
+    key, status = openai_setting(settings)
+    try:
+        if settings.get("CONFIG_TEST") == "zippto_v2":
+            return key, status + " · setup marker confirmed"
+    except Exception:
+        pass
+    if key:
+        return key, status
+    if environment.get("CONFIG_TEST") == "zippto_v2":
+        fallback = environment.get("OPENAI_API_KEY")
+        if fallback:
+            value, state = openai_setting({"OPENAI_API_KEY": fallback})
+            return value, state + " · setup marker confirmed"
+    import tomllib
+
+    for path in paths:
+        try:
+            with path.open("rb") as source:
+                config = tomllib.load(source)
+        except (OSError, ValueError):
+            continue
+        if config.get("CONFIG_TEST") == "zippto_v2":
+            value, state = openai_setting(config)
+            return value, state + " · setup marker confirmed"
+    return None, status + (
+        " · setup marker confirmed"
+        if environment.get("CONFIG_TEST") == "zippto_v2"
+        else " · setup marker absent"
+    )
+
+
 def chat(st):
     st.title("Ask the data")
     st.write(
@@ -413,7 +446,16 @@ def chat(st):
     st.caption(
         "One metric per question. Default scope is nights, both arms and all eight launch weeks. Say “all hours” to include day. Lift compares free with control across the full pilot."
     )
-    key, status = openai_setting(st.secrets)
+    import os
+
+    key, status = runtime_setting(
+        st.secrets,
+        os.environ,
+        (
+            Path.cwd() / ".streamlit" / "secrets.toml",
+            Path.home() / ".streamlit" / "secrets.toml",
+        ),
+    )
     use = key and st.toggle(
         "Use OpenAI for unrecognised wording",
         help="Sends your question only. Do not include personal information.",

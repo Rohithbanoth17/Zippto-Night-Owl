@@ -74,3 +74,19 @@ for section, name in [("openai", "api_key"), ("secrets", "OPENAI_API_KEY")]:
     nested.sidebar.radio[0].set_value("Ask the data").run()
     assert not nested.exception and len(nested.toggle) == 1
 print("Secret layout tests passed")
+
+from tempfile import TemporaryDirectory
+from pathlib import Path
+
+with TemporaryDirectory() as directory:
+    path = Path(directory) / "secrets.toml"
+    config = {"OPENAI_API_KEY": "dummy", "CONFIG_TEST": "zippto_v2"}
+    for primary, env in [(config, {}), ({}, config)]:
+        key, status = analyst.runtime_setting(primary, env, [path])
+        assert key == "dummy" and "confirmed" in status and "dummy" not in status
+    assert analyst.runtime_setting({}, {"OPENAI_API_KEY": "dummy"}, [path])[0] is None
+    path.write_text('OPENAI_API_KEY="dummy"\nCONFIG_TEST="zippto_v2"')
+    assert analyst.runtime_setting({}, {}, [path])[0] == "dummy"
+    path.write_text('OPENAI_API_KEY="dummy"')
+    assert analyst.runtime_setting({}, {}, [path])[0] is None
+print("Marker routing and isolation passed")
