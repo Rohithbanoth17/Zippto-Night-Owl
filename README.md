@@ -1,5 +1,7 @@
 # Zippto Night Owl
 
+[Open the live Streamlit dashboard](https://rohithbanoth17-zippto-night-owl-app-uqubwz.streamlit.app/) · [Read the CFO decision](CFO%20memo.pdf)
+
 **Charge the ₹25 fee. Test paid nights in Bengaluru first. Hold expansion.**
 
 Across four Indian cities, 29,343 night deliveries generated ₹14.29 lakh before store costs. Keeping 16 stores open for 56 nights cost ₹20.61 lakh. The resulting loss was **₹6.32 lakh**, or ₹21.52 per night order. The day benchmark earned ₹97.17 per order under the supplied cost model.
@@ -62,7 +64,7 @@ python report.py
 - [smoke.py](smoke.py) tests all pages, the filter sequence, keyword answers, ranking and a changed simulator scenario. [report.py](report.py) renders print-ready PDFs using Chromium.
 - This is a dated case study. Editorial narrative, thresholds and QA expectations are specific to v1.1. Revisit them before substituting another dataset.
 
-## Publish
+## Recreate the deployment
 
 On Streamlit Community Cloud, create a public app from this GitHub repository, branch **main**, file **app.py**. Choose Python 3.12 in advanced settings. All requirements for the app are in requirements.txt. Verify the resulting URL and both PDF downloads in a signed-out browser. Community Cloud may hibernate idle apps. Open the app before presenting.
 
