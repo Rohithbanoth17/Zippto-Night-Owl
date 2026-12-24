@@ -217,10 +217,8 @@ def translate(q, key):
     # Model may only propose a plan, displayed for approval before execution.
     choices = json.dumps(OPTIONS)
     body = dict(
-        model="qwen/qwen3.8-27b",
-        reasoning_effort="none",
-        temperature=0,
-        max_completion_tokens=180,
+        model="gemini-3.5-flash-lite",
+        max_tokens=2048,
         messages=[
             {
                 "role": "system",
@@ -232,7 +230,7 @@ def translate(q, key):
         response_format={"type": "json_object"},
     )
     req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
+        "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         data=json.dumps(body).encode(),
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
     )
@@ -353,24 +351,24 @@ def safe_error(exc):
         return "That interpretation is outside the supported data. Try one pilot metric and one period."
     if isinstance(exc, urllib.error.HTTPError):
         return {
-            401: "Groq rejected the API credential. Check the app secret.",
-            403: "Groq denied access. Check project and model permissions.",
+            401: "Gemini rejected the API credential. Check the app secret.",
+            403: "Gemini denied access. Check project and model permissions.",
             404: "Model unavailable. Check project model access.",
-            429: "Groq rate or usage limit reached. Retry later or check project limits.",
-        }.get(exc.code, "Groq request failed. Local questions still work.")
+            429: "Gemini rate or usage limit reached. Retry later or check project limits.",
+        }.get(exc.code, "Gemini request failed. Local questions still work.")
     return "No verified model response. Try again later or use a local question."
 
 
-def groq_setting(settings):
-    """Only use explicit Groq settings. Never disclose values or enumerate secret names."""
+def gemini_setting(settings):
+    """Only use explicit Gemini settings. Never disclose values or enumerate secret names."""
     try:
         if not len(settings):
             return None, "no app settings loaded"
-        candidates = [settings.get(name) for name in ("GROQ_API_KEY", "groq_api_key")]
-        for section in ("groq", "Groq", "GROQ", "secrets"):
+        candidates = [settings.get(name) for name in ("GEMINI_API_KEY", "gemini_api_key")]
+        for section in ("gemini", "Gemini", "GEMINI", "secrets"):
             group = settings.get(section)
             if isinstance(group, Mapping):
-                names = ["GROQ_API_KEY", "groq_api_key"]
+                names = ["GEMINI_API_KEY", "gemini_api_key"]
                 if section != "secrets":
                     names.extend(["api_key", "API_KEY"])
                 candidates.extend(group.get(name) for name in names)
@@ -382,19 +380,19 @@ def groq_setting(settings):
         if value is None:
             continue
         if not isinstance(value, str):
-            return None, "Groq setting must be a quoted string"
+            return None, "Gemini setting must be a quoted string"
         value = value.strip()
         if not value:
-            return None, "Groq setting is empty"
+            return None, "Gemini setting is empty"
         if (
-            not value.startswith("gsk_")
+            value.startswith(("sk-", "gsk_"))
             or not value.isascii()
             or not value.isprintable()
             or " " in value
         ):
-            return None, "Groq setting has invalid characters"
+            return None, "Gemini setting has invalid characters"
         return value, "optional model available"
-    return None, "Groq setting missing or misplaced"
+    return None, "Gemini setting missing or misplaced"
 
 
 def model_check(key):
@@ -430,7 +428,7 @@ def model_check(key):
     ]
     report = {
         "checked_utc": datetime.now(timezone.utc).isoformat(),
-        "requested_model": "qwen/qwen3.8-27b",
+        "requested_model": "gemini-3.5-flash-lite",
         "checks": [],
     }
     for prompt, expected, reference in tests:
@@ -464,14 +462,14 @@ def model_check(key):
 
 
 def verification_ui(st, key):
-    with st.expander("Verify live Qwen responses"):
+    with st.expander("Verify live Gemini responses"):
         if not key:
             st.warning(
-                "To enable Qwen, add GROQ_API_KEY in Streamlit Secrets. Local questions work without a key."
+                "To enable Gemini, add GEMINI_API_KEY in Streamlit Secrets. Local questions work without a key."
             )
             return
         st.caption(
-            "Runs up to two Qwen calls against your Groq quota on fixed questions only. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
+            "Runs up to two calls against your Gemini quota on fixed questions only. SQL runs only when all proposed filters match. The report excludes credentials and user messages."
         )
         if st.button("Run two live checks"):
             if time.time() - st.session_state.get("last_request", 0) < 10:
@@ -504,18 +502,18 @@ def chat(st):
     st.caption(
         "One metric per question. Default scope is nights, both arms and all eight launch weeks. Say “all hours” to include day. Lift compares free with control across the full pilot."
     )
-    key, status = groq_setting(st.secrets)
+    key, status = gemini_setting(st.secrets)
     use = key and st.toggle(
-        "Use Qwen via Groq for unrecognised wording",
+        "Use Gemini for unrecognised wording",
         help="Sends your question only. Do not include personal information.",
     )
     st.caption(
-        "Local SQL · " + (status if key else "offline interpretation · Qwen optional")
+        "Local SQL · " + (status if key else "offline interpretation · Gemini optional")
     )
     verification_ui(st, key)
     if use:
         st.info(
-            "Try “During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?” Local queries run first. Only unrecognised wording is sent to Groq. Review the proposed scope before running SQL."
+            "Try “During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?” Local queries run first. Only unrecognised wording is sent to Gemini. Review the proposed scope before running SQL."
         )
     if "history" not in st.session_state:
         st.session_state.history = []
@@ -536,7 +534,7 @@ def chat(st):
             elif use:
                 st.session_state.last_request = time.time()
                 try:
-                    with st.spinner("Interpreting with Qwen via Groq…"):
+                    with st.spinner("Interpreting with Gemini…"):
                         st.session_state.proposal = (q, translate(q, key))
                 except Exception as exc:
                     st.warning(safe_error(exc))
@@ -550,7 +548,7 @@ def chat(st):
         text, plan = st.session_state.proposal
         st.text(text)
         st.caption(
-            "Groq · qwen/qwen3.8-27b · proposed interpretation · week 0 means all weeks"
+            "Gemini 3.5 Flash Lite · proposed interpretation · week 0 means all weeks"
         )
         st.json(plan)
         if st.button("Run this interpretation"):
@@ -561,7 +559,7 @@ def chat(st):
                     (
                         text,
                         (
-                            "Qwen interpretation · verified SQL result\n" + msg,
+                            "Gemini interpretation · verified SQL result\n" + msg,
                             table,
                             sql,
                             args,

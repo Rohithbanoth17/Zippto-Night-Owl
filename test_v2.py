@@ -110,9 +110,9 @@ plan = parse("night orders")
 with patch("urllib.request.urlopen", return_value=fake(plan)) as call:
     assert translate("night orders", "stub") == plan
     req = call.call_args.args[0]
-    assert req.full_url == "https://api.groq.com/openai/v1/chat/completions"
+    assert req.full_url == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     body = json.loads(req.data)
-    assert body["model"] == "qwen/qwen3.8-27b"
+    assert body["model"] == "gemini-3.5-flash-lite"
     assert body["response_format"]["type"] == "json_object"
     assert body["messages"][1]["content"] == "night orders"
 for bad in [

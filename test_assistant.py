@@ -1,4 +1,4 @@
-"""Offline UI contract for the optional Groq path. No real credential used."""
+"""Offline UI contract for the optional Gemini path. No real credential used."""
 
 from streamlit.testing.v1 import AppTest
 from unittest.mock import patch
@@ -9,7 +9,7 @@ import analyst
 q = "During the fourth week in Mumbai, what was the mean rupee value of a nighttime basket?"
 plan = analyst.parse("Mumbai AOV week 4")
 t = AppTest.from_file("app.py", default_timeout=20)
-t.secrets["GROQ_API_KEY"] = "gsk_dummy"
+t.secrets["GEMINI_API_KEY"] = "AIzaDummy"
 t.run()
 t.sidebar.radio[0].set_value("Ask the data").run()
 t.toggle[0].set_value(True).run()
@@ -19,7 +19,7 @@ with patch("analyst.translate", return_value=plan) as api:
     t.chat_input[0].set_value(q).run()
     assert api.call_count == 1 and not t.exception
     next(b for b in t.button if b.label == "Run this interpretation").click().run()
-    assert "Qwen interpretation" in t.text[-1].value and "472.74" in t.text[-1].value
+    assert "Gemini interpretation" in t.text[-1].value and "472.74" in t.text[-1].value
     t.chat_input[0].set_value(q).run()
     assert api.call_count == 1 and "10 seconds" in t.warning[-1].value
 for code in (401, 403, 404, 429, 500):
@@ -44,34 +44,34 @@ with patch.object(analyst, "_calls", analyst.deque()), patch(
     assert analyst.reserve_call()
 print("Model proposal, local bypass, SQL, error redaction and shared limits passed")
 
-# Exercise actual TOML scoping with gsk_dummy values only.
+# Exercise actual TOML scoping with AIzaDummy values only.
 import tomllib
 
 for doc in (
-    'GROQ_API_KEY="gsk_dummy"',
-    'groq_api_key=" gsk_dummy "',
-    '[groq]\napi_key="gsk_dummy"',
-    '[secrets]\nGROQ_API_KEY="gsk_dummy"',
-    '[Groq]\nGROQ_API_KEY="gsk_dummy"',
+    'GEMINI_API_KEY="AIzaDummy"',
+    'gemini_api_key=" AIzaDummy "',
+    '[gemini]\napi_key="AIzaDummy"',
+    '[secrets]\nGEMINI_API_KEY="AIzaDummy"',
+    '[Gemini]\nGEMINI_API_KEY="AIzaDummy"',
 ):
-    assert analyst.groq_setting(tomllib.loads(doc)) == (
-        "gsk_dummy",
+    assert analyst.gemini_setting(tomllib.loads(doc)) == (
+        "AIzaDummy",
         "optional model available",
     )
 for doc in (
     "",
-    '[other]\napi_key="gsk_dummy"',
-    'GROQ_API_KEY=""',
-    "GROQ_API_KEY=42",
-    'GROQ_API_KEY="sk-other"',
-    'OPENAI_API_KEY="gsk_dummy"',
-    'GROQ_API_KEY="gsk_dummy bad"',
+    '[other]\napi_key="AIzaDummy"',
+    'GEMINI_API_KEY=""',
+    "GEMINI_API_KEY=42",
+    'GEMINI_API_KEY="sk-other"',
+    'OPENAI_API_KEY="AIzaDummy"',
+    'GEMINI_API_KEY="AIzaDummy bad"',
 ):
-    value, status = analyst.groq_setting(tomllib.loads(doc))
-    assert value is None and "gsk_dummy" not in status
-for section, name in [("groq", "api_key"), ("secrets", "GROQ_API_KEY")]:
+    value, status = analyst.gemini_setting(tomllib.loads(doc))
+    assert value is None and "AIzaDummy" not in status
+for section, name in [("gemini", "api_key"), ("secrets", "GEMINI_API_KEY")]:
     nested = AppTest.from_file("app.py", default_timeout=20)
-    nested.secrets[section] = {name: "gsk_dummy"}
+    nested.secrets[section] = {name: "AIzaDummy"}
     nested.run()
     nested.sidebar.radio[0].set_value("Ask the data").run()
     assert not nested.exception and len(nested.toggle) == 1
